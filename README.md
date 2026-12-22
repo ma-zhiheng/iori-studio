@@ -1,92 +1,88 @@
-# Iori Studio｜面向钢琴改编的人机协同 AI Agent 系统
+<div align="center">
 
-**Local-first piano arrangement · Human-in-the-loop editing · Score & performance rendering**
+<img src="iori/static/mark.svg" width="58" alt="Iori Studio" />
 
-把一段录音改成可弹的钢琴谱。你可以单听左手，圈出不满意的四小节，让助手尝试新的伴奏，比较前后两版，再决定是否写入乐谱。作品留在自己的电脑上，模型由你选择。
+# Iori Studio
 
-## 从一首改编曲开始
+**面向钢琴改编的人机协同 AI Agent 系统**
 
-**《かわいくない》 · Kawaikunai**　原曲 『ユイカ』　钢琴改编 iori
+简体中文 &nbsp;·&nbsp; [English](README.en.md) &nbsp;·&nbsp; [安装](docs/install.md) &nbsp;·&nbsp; [架构](docs/architecture.md) &nbsp;·&nbsp; [评测](docs/evaluation.md)
 
-[![点击观看 iori 在 B 站发布的《かわいくない》钢琴改编](https://iori-piano.expert-hen-2833.chatgpt.site/assets/performance.webp)](https://www.bilibili.com/video/BV15bmUzeEms/)
+[![Studio checks](https://github.com/ma-zhiheng/iori-studio/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/ma-zhiheng/iori-studio/actions/workflows/test.yml)
+[![Python 3.11–3.13](https://img.shields.io/badge/Python-3.11%E2%80%933.13-15554e?style=flat&labelColor=25332f)](docs/install.md)
+[![MusicXML](https://img.shields.io/badge/Score-MusicXML-b27b48?style=flat&labelColor=25332f)](docs/engrave.md)
 
-**[在 B 站观看演奏视频](https://www.bilibili.com/video/BV15bmUzeEms/)　·　[在线翻阅钢琴谱](https://iori-piano.expert-hen-2833.chatgpt.site/)　·　[下载五页总谱 PDF](https://iori-piano.expert-hen-2833.chatgpt.site/Kawaikunai_iori.pdf)**
+[![Kawaikunai · Yuika · Piano arrangement by iori](iori/static/showcase/performance.webp)](https://www.bilibili.com/video/BV15bmUzeEms/)
 
-这首作品是 Iori Studio 的起点。改编时，我反复试听副歌的八度与低音，在卷帘上标出需要调整的位置，再逐段检查单手跨度、力度和踏板。视频使用 Blender 模拟演奏，音频来自校订后的改编谱。这里展示的是当时人机协作、反复打磨的成品。下面的原创示例可以用仓库里的代码重新生成。
+[**▶ B 站演奏视频**](https://www.bilibili.com/video/BV15bmUzeEms/)　 ·　 [**iori 的钢琴改编个人网站**](https://iori-piano.expert-hen-2833.chatgpt.site/)　 ·　 [**五页钢琴谱 PDF**](https://iori-piano.expert-hen-2833.chatgpt.site/Kawaikunai_iori.pdf)
 
-## 在本机复现
+</div>
 
-**[独奏谱](examples/solo.pdf)　·　[四手联弹谱](examples/duet.pdf)　·　[四轨 MIDI](examples/duet.mid)　·　[1080p 演示视频](examples/tide.mp4)**
+## かわいくない　·　Kawaikunai
 
-[![《潮汐来信》四手联弹的音符和琴键可视化](examples/tide.png)](examples/tide.mp4)
+改编《乱马 ½》的这首片尾曲时，我经常只想改副歌的左手。低音再轻一点，跳进收窄一点，右手刚校好的旋律得留住。Iori Studio 把这件事做成了一个可以反复操作的编辑器。选中几小节，听两个版本，再决定保留哪一个。
 
-*《潮汐来信》是一首随项目提供的原创十二小节练习曲。上图截自本机生成的四手联弹视频，每种颜色对应一只手。*
+<p align="center">
+  <a href="https://iori-piano.expert-hen-2833.chatgpt.site/Kawaikunai_iori.pdf"><img src="iori/static/showcase/score-1.png" alt="Kawaikunai · 1 / 5" width="48%"></a>
+  &nbsp;
+  <a href="https://iori-piano.expert-hen-2833.chatgpt.site/Kawaikunai_iori.pdf"><img src="iori/static/showcase/score-2.png" alt="Kawaikunai · 2 / 5" width="48%"></a>
+</p>
 
-## 快速开始
+*原曲 『ユイカ』　/　钢琴改编 iori　/　第 1、2 页，点击查看全谱。*
 
-需要 64 位 Python 3.11–3.13，推荐 3.13。首次安装需要联网获取依赖。应用使用 Python 和浏览器，无需安装 Node、Blender 或独立的 FFmpeg。
+这份乐谱和 Blender 模拟演奏来自工作室开发前的多轮人工校订，也是这个项目的起点。
 
-**Windows**　下载 [ZIP](https://github.com/ma-zhiheng/iori-studio/archive/refs/heads/main.zip) 并完整解压，双击 `start.bat`。首次运行会创建独立的虚拟环境。保留终端窗口，关闭服务时按 Ctrl+C。
+## 本地运行
 
-**从源码运行**
+需要 64 位 Python 3.11–3.13。首次启动会创建虚拟环境并下载依赖。
 
-```bash
+**Windows**　[下载 ZIP](https://github.com/ma-zhiheng/iori-studio/archive/refs/heads/main.zip)，完整解压后双击 `start.bat`。
+
+**macOS / Linux**
+
+```sh
 git clone https://github.com/ma-zhiheng/iori-studio.git
 cd iori-studio
-python -m venv .venv
-# macOS / Linux
-source .venv/bin/activate
-# Windows PowerShell 可改用 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m iori
+sh start.sh
 ```
 
-浏览器会打开终端显示的本地地址，默认 [127.0.0.1:8787](http://127.0.0.1:8787)。也可运行 `python -m iori --no-browser --port 8790` 指定端口。请在仓库根目录运行全部命令。
+浏览器默认打开 [127.0.0.1:8787](http://127.0.0.1:8787)。离线模式可以完成编配、校订和导出。要使用模型，在「本地模式」填写兼容 Chat Completions 的地址、模型名和密钥。远程调用可能计费。
 
-## 第一次校订
+## 校订八小节
 
-1. 首次启动会自动打开《潮汐来信》。点播放，试着单听左手，打开循环听第 1–4 小节。
-2. 在改编助手里点「左手轻一点」，生成试听版。用「听 A」「听 B」比较原版和候选版。只有采纳才会保存助手的修改。
-3. 双击空白处添加音符，拖动改变音高和起点，拖动右边缘改变时值。点一个音符可精调力度、时值、音高和声部。右键删除。手动修改请点击「保存版本」。
-4. 用 Shift 拖选乐段，写一条留言。点校订记录可回到相应位置。历史版本能试听，恢复时会另存新版。
-5. 点击「总谱」检查排版，在「导出作品」选择分手 MIDI、MusicXML、PDF、MP3、高清 MP4 或 JSON 快照。四手联弹总谱把两位演奏者排在同一行系统中。
+1. **导入**　上传 MP3、FLAC、WAV 或 MIDI。已有钢琴 MIDI 可从「我的乐谱」直接打开校订。对照人声或乐器时，可上传同步分轨或安装[本地分离模型](docs/stems.md)。
+2. **编配**　选择独奏或四手联弹，设置难度、单手跨度与织体密度。可用 MIDI、MusicXML 作参考，也可以把同一首歌的原曲和改编谱[配成一组](docs/pairs.md)。
+3. **试听**　圈选副歌，输入「左手轻一点，右手不变」。切换 A / B，对照卷帘里标出的改动，点击五线谱定位到具体的音。采纳后写入新版本。
+4. **出版**　导出 PDF、演奏者分谱、MusicXML、MIDI 或 MP3。可选 1080p 落音视频、Blender 演奏视频和可继续编辑的 `.blend` 工程。
 
-## 改编自己的歌
+## 改编经验如何影响下一首曲子
 
-在「新建改编」导入录音或 MIDI。支持 MP3、FLAC、WAV、M4A、AAC、OGG、Opus、AIFF、WebM。录音最长 10 分钟，单文件最多 280 MB，全部文件合计须小于 320 MB。源 MIDI 会重新提取主旋律和和声，已有精编 MIDI 需要先保留原件。
+同样是分解和弦，主歌里每两拍的起音位置可能与副歌完全不同。Iori 按乐段记录这些节奏形状，以及八度叠加、句间填充和低音移动的统计。下一首曲子需要副歌伴奏时，编配器检索相应音型，再用**新曲的和声**决定实际音高。
 
-- **设定演奏条件**　可选独奏或四手联弹、三档难度、最大同时持键跨度、织体密度、力度和延音踏板。风格有抒情、古典、动漫、爵士与极简。
-- **导入本地参考**　每次最多 12 份 MIDI、MusicXML 或 MXL。程序按密度、手型跨度、力度与分解型起音调整编配。可以运行 `python -m iori.references "乐谱文件夹"` 建立[可搜索的本地索引](docs/references.md)，随后按曲名、作者或织体选谱。
-- **听原曲**　使用导入录音的项目可从当前拍位切回原曲，具体可播放的音频格式取决于浏览器。自动估计速度有偏差时，填入已知 BPM 重新导入。
-- **检查与试弹**　查看同键重叠、跨度、持键数、双手交叠与快速跳跃提示。检查结果用于确定试弹顺序，不能代替真人验证。
-
-## 带上自己的模型
-
-点顶部「本地模式」，填入兼容 Chat Completions 的服务地址、模型 ID 和你自己的 API Key。地址通常以 `/v1` 结尾，也可填写完整接口地址。远程服务要求 HTTPS，本机回环地址允许 HTTP。模型需要能遵循 JSON 输出指令。配置只存在当前页面，刷新后需重新填写。
-
-| 环节 | 本地执行 | 可选的模型参与 |
+| 测试 | 对照 | 结果 |
 | --- | --- | --- |
-| 分析与编配 | 音高路径、和弦估计、配器规则、左手音区规划 | 结合文字、统计摘要与参考特征决定编配参数 |
-| 局部校订 | 限定拍位和手部，执行音符操作，检查约束 | 按需查看音符、检查问题、提出修改、根据结果调整 |
-| 交付 | 试听、版本管理、制谱、音视频渲染 | 无需调用模型 |
+| [伴奏节奏复现](docs/evaluation.md) | 全曲共用音型 → 按乐段取音型 | 完全匹配的两拍单元从 304 增至 704，分母均为 960 |
+| [主旋律起音识别](docs/stems.md) | 原曲混音 → 已有独立人声轨 | 《かわいくない》音高及起音 F1 从 0.534 增至 0.692 |
 
-离线时支持常用指令，例如「右手加八度」「左手轻一点」「缩短跳音」。在线模式每次初稿规划至多调用一次，局部修改至多五轮。模型只能调用限定的音乐操作，无法执行任意代码。见[改编助手的工具与边界](docs/agent.md)。
+第一项是给定段落标签的合成实验。第二项使用一首开发曲目和 612 个校订音符，起音容差为 100 毫秒。两项测试都不能衡量编曲是否好听。
 
-## 本地数据与限制
+## 工程文档
 
-- 乐谱、版本、留言和原始音频副本默认保存在项目的 `local/`。可用 `IORI_HOME` 指定其他目录。更新或移除程序前请备份该目录。JSON 导出包含当前版本参数、作品名和留言，分享前请检查。
-- 只在可信电脑上运行，保持服务绑定回环地址。开启模型功能后，所选服务会收到请求文字、必要的统计数据或选区音符，并可能计费。程序不会向模型发送整份录音、参考谱文件或其文件名。
-- 当前按固定 4/4 拍、十六分音符网格和单一速度处理。混音分析提取一条主要旋律并估计三和弦，强鼓点、和声人声和自由速度需要人工校订。总谱仅含编配后的钢琴声部。扫描 PDF 未接入自动识谱。
-- 视频采用 88 键与落音动画。默认试听使用合成钢琴，导出可加载[本地钢琴采样](docs/render.md)。暂不支持三维人物和指法动画。
+[系统架构](docs/architecture.md) · [助手工具与权限](docs/agent.md) · [声部规划](docs/arrange.md) · [本地谱库](docs/references.md) · [编辑器](docs/editor.md) · [制谱](docs/engrave.md) · [渲染](docs/render.md) · [验收与复现](docs/verification.md)
 
-## 工程与测试
+<details>
+<summary>运行测试</summary>
 
-[音频转谱](docs/listen.md) · [左右手分配与动态规划](docs/arrange.md) · [参考谱检索](docs/references.md) · [改编规则](skills/piano-arrangement/SKILL.md) · [五线谱排版](docs/engrave.md) · [音视频渲染](docs/render.md)
+在仓库根目录激活虚拟环境。浏览器模块测试使用 Node.js 22.7+。
 
-```bash
+```sh
 python -m pip install pytest
 python -m pytest -q
-python -m examples.build
+python -m iori.agent_eval
+python -m iori.evaluate
+node --test tests/editor.mjs tests/drafts.mjs
 ```
 
-测试使用原创输入与模拟模型响应，不需要第三方 API Key。最后一条命令会重建并覆盖示例总谱、MIDI、视频和预览图。工程来源于钢琴改编实践，开发过程中使用了 AI 编程辅助。请只导入和分享有权使用的音乐与素材。
+</details>
+
+**范围与数据**　当前按固定速度、4/4 拍和十六分音符网格处理。复杂混音和自由速度需要人工校正。扫描 PDF 需先转成符号谱。升级前请备份 `local/`。模型接收请求、偏好、统计和必要的选区音符，历史留言需主动勾选。音频和完整参考谱留在本机。请只使用有权处理和发布的素材。

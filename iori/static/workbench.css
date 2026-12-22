@@ -1,0 +1,307 @@
+/* Task-specific controls. Keep the pencil tools and original recording separate. */
+.left {
+  min-width: 0;
+}
+.transport {
+  flex-wrap: wrap;
+}
+#stem {
+  width: auto;
+  max-width: 135px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+#segments {
+  padding: 0 18px 10px;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#segments button {
+  flex: 1;
+  font-size: 12px;
+  color: #50665f;
+  justify-content: flex-start;
+  gap: 7px;
+  background: #f2f4ee;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+#segments span {
+  font:
+    600 11px 'Segoe UI',
+    sans-serif;
+  color: #147467;
+}
+#segments [data-role='chorus'] {
+  background: #f7eee3;
+  color: #87502f;
+}
+#segments button:hover,
+#segments button.active {
+  background: var(--pine);
+  color: white;
+}
+#segments button:is(:hover, .active) span {
+  color: #d3efe5;
+}
+#segments button:disabled {
+  cursor: default;
+}
+.fold {
+  padding: 9px 12px;
+  margin-bottom: 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafbf6;
+  color: #284f45;
+  font-size: 13px;
+}
+.fold[open] summary {
+  margin-bottom: 12px;
+}
+.fold[open] p {
+  margin-bottom: 0;
+}
+#parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+#parts label {
+  min-width: 0;
+}
+#parts input {
+  font-size: 12px;
+}
+#compose {
+  width: min(96vw, 680px);
+}
+#compose .foot {
+  background: var(--white);
+  position: sticky;
+  bottom: -26px;
+  padding-block: 11px 14px;
+  margin: 8px 0 -16px;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -8px 10px #fffefab5;
+}
+#compose p {
+  font-size: 12px;
+}
+#provider .check {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+}
+#provider .check input {
+  margin: 0 8px 0 0;
+  width: auto;
+}
+#info details,
+#decision {
+  font-size: 13px;
+  margin-block: 10px 18px;
+  line-height: 1.8;
+}
+#info summary,
+#decision summary {
+  color: var(--pine);
+}
+#info ol,
+#decision ol {
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+#info li,
+#decision li {
+  margin-bottom: 7px;
+}
+#info .row {
+  justify-content: space-between;
+}
+#info .row button {
+  padding: 4px 7px;
+}
+#info .track-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.track-line span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.track-line meter {
+  width: 72px;
+  accent-color: var(--pine);
+}
+#jobs {
+  background: var(--mist);
+  color: var(--pine);
+}
+#joblist article {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+#joblist a {
+  color: var(--pine);
+  font-weight: 600;
+}
+#joblist small {
+  color: var(--gray);
+}
+#joblist strong {
+  display: block;
+  margin-bottom: 5px;
+}
+#joblist button {
+  font-size: 12px;
+}
+#sheet .category {
+  padding: 16px 6px 6px;
+  font:
+    600 12px/1.5 'Segoe UI',
+    sans-serif;
+  color: var(--pine);
+  letter-spacing: 1.3px;
+}
+.download span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.download {
+  gap: 14px;
+}
+#sheet .download small {
+  margin-top: 3px;
+}
+#proposal .delta {
+  font-weight: 600;
+}
+#steps {
+  font-size: 12px;
+}
+#inspector {
+  scroll-margin-bottom: 15px;
+}
+@media (min-width: 901px) {
+  .columns aside {
+    position: sticky;
+    top: 10px;
+    min-height: 0;
+  }
+  .tab {
+    max-height: calc(100vh - 84px);
+    min-height: 520px;
+  }
+}
+@media (max-width: 620px) {
+  #compose .foot {
+    bottom: -16px;
+  }
+  #parts {
+    grid-template-columns: 1fr;
+  }
+  .foot {
+    flex-wrap: wrap;
+  }
+  #segments {
+    padding-inline: 10px;
+  }
+  .intro button {
+    font-size: 12px;
+  }
+  .fields {
+    flex-wrap: wrap;
+  }
+  .fields label {
+    min-width: 80px;
+  }
+  .transport .grow {
+    display: none;
+  }
+  #stem {
+    max-width: 90px;
+  }
+  header {
+    justify-content: center;
+  }
+  header .grow {
+    display: none;
+  }
+}
+
+#welcome {
+  max-width: 1360px;
+  margin: auto;
+  padding: clamp(55px, 14vh, 170px) 6% 50px;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  align-items: center;
+  gap: 7%;
+}
+.desk h1 {
+  margin: 18px 0;
+  font-size: clamp(28px, 3.2vw, 48px);
+  font-family: 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  font-weight: 600;
+}
+.desk p {
+  font-size: 15px;
+  color: #53665f;
+  line-height: 1.9;
+  margin: 16px 0 32px;
+}
+.desk .primary {
+  padding: 14px 24px;
+  margin-bottom: 14px;
+}
+.desk .muted {
+  font-size: 12px;
+}
+.showcase > a {
+  display: block;
+  position: relative;
+  padding: 6% 13% 9% 0;
+}
+.showcase img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  box-shadow: 0 24px 42px #1e282426;
+}
+.showcase img + img {
+  width: 36%;
+  position: absolute;
+  bottom: 0;
+  right: 1%;
+  transform: rotate(4deg);
+  border-radius: 2px;
+}
+.showcase p {
+  text-align: center;
+  margin-top: 30px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.showcase a {
+  color: var(--pine);
+  text-underline-offset: 4px;
+}
+@media (max-width: 860px) {
+  #welcome {
+    grid-template-columns: 1fr;
+    max-width: 600px;
+    padding-top: 50px;
+    gap: 10px;
+  }
+  .desk p {
+    margin: 12px 0 20px;
+  }
+}

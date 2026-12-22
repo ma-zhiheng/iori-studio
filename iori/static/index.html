@@ -1,105 +1,415 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Iori Studio · 钢琴改编工作室</title>
-<link rel="stylesheet" href="/static/style.css"><link rel="icon" href="/static/mark.svg">
-<script type="module" src="/static/studio.js"></script>
-</head>
-<body>
-<header>
- <div class="brand"><img src="/static/mark.svg" width="35" height="35" alt="">iori <small>STUDIO</small></div>
- <button id="library" data-ico="folder">我的乐谱</button>
- <button id="new" data-ico="plus">新建改编</button>
- <span class="grow"></span>
- <button id="model" data-ico="settings">本地模式</button>
- <button class="primary" id="export" data-ico="download">导出作品</button>
-</header>
-<main>
- <section class="intro">
-  <div><div id="meta" class="kicker">PIANO ARRANGEMENT</div><h1 id="title">Iori Studio</h1></div>
-  <div class="row wrap"><span class="muted" id="state"></span>
-    <button data-ico="undo" title="撤销上一次手动编辑" id="undo"></button>
-    <button data-ico="redo" title="重做手动编辑" id="redo"></button>
-    <button class="border" id="save" data-ico="save">保存版本</button>
-    <button class="border" id="versions" data-ico="history">历史</button>
-  </div>
- </section>
- <div class="columns">
-  <div class="left">
-   <section class="panel timeline">
-    <div class="row transport">
-     <button data-ico="start" id="rewind" title="回到起点"></button>
-     <button class="play" id="play" data-ico="play" title="播放或暂停 · 空格"></button>
-     <span class="clock"><b id="time">00:00</b> / <span id="total">00:00</span></span>
-     <label class="tempo">♩ <input id="tempo" type="number" min="20" max="300" step="0.1" aria-label="速度 BPM"> BPM</label>
-     <span class="grow"></span>
-     <button id="orig" hidden data-ico="wave" title="从当前位置对照听原始录音">原曲</button>
-     <button id="loop" data-ico="loop" title="循环所选区间">循环</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Iori Studio · 钢琴改编工作室</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/notation.css" />
+    <link rel="stylesheet" href="/static/workbench.css" />
+    <link rel="icon" href="/static/mark.svg" />
+    <script type="module" src="/static/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="/static/mark.svg" width="35" height="35" alt="" />iori <small>STUDIO</small>
+      </div>
+      <button id="library" data-ico="folder">我的乐谱</button>
+      <button id="new" data-ico="plus">新建改编</button>
+      <span class="grow"></span>
+      <button id="jobs" hidden aria-live="polite">导出任务</button>
+      <button id="model" data-ico="settings">本地模式</button>
+      <button class="primary" id="export" hidden data-ico="download">导出作品</button>
+    </header>
+    <section id="welcome" hidden>
+      <div class="desk">
+        <div class="kicker">IORI STUDIO &nbsp; / &nbsp; PIANO ARRANGEMENT</div>
+        <h1>钢琴改编工作室</h1>
+        <p>从录音开始编配，或打开已有的钢琴谱继续校订。</p>
+        <button id="startProject" class="primary" data-ico="plus">从音频或 MIDI 新建改编</button>
+        <div class="row wrap">
+          <button id="openPiano" class="border" data-ico="score">校订钢琴 MIDI</button>
+          <button id="restoreWelcome" class="border" data-ico="folder">导入工程快照</button>
+        </div>
+        <p class="muted" id="runtime"></p>
+      </div>
+      <article class="showcase">
+        <a
+          href="https://iori-piano.expert-hen-2833.chatgpt.site/"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="iori 的钢琴改编个人网站"
+        >
+          <img src="/static/showcase/performance.webp" alt="かわいくない · iori 钢琴改编" />
+          <img src="/static/showcase/score-1.png" alt="《かわいくない》钢琴谱首页" />
+        </a>
+        <p>
+          《乱马 ½》ED &nbsp;·&nbsp; かわいくない &nbsp; / &nbsp;
+          <a href="https://www.bilibili.com/video/BV15bmUzeEms/" target="_blank" rel="noopener noreferrer"
+            >观看 iori 的演奏 ↗</a
+          >
+        </p>
+      </article>
+    </section>
+    <main id="workspace" hidden>
+      <section class="intro">
+        <div>
+          <div id="meta" class="kicker">PIANO ARRANGEMENT</div>
+          <h1 id="title">Iori Studio</h1>
+        </div>
+        <div class="row wrap">
+          <span class="muted" id="state"></span>
+          <button data-ico="undo" title="撤销上一次手动编辑" id="undo"></button>
+          <button data-ico="redo" title="重做手动编辑" id="redo"></button>
+          <button class="border" id="save" data-ico="save">保存版本</button>
+          <button class="border" id="versions" data-ico="history">历史</button>
+        </div>
+      </section>
+      <div class="columns">
+        <div class="left">
+          <section class="panel timeline">
+            <div class="row transport">
+              <button data-ico="start" id="rewind" title="回到起点"></button>
+              <button class="play" id="play" data-ico="play" title="播放或暂停 · 空格"></button>
+              <span class="clock"><b id="time">00:00</b> / <span id="total">00:00</span></span>
+              <label class="tempo"
+                >♩
+                <input id="tempo" type="number" min="20" max="300" step="0.1" aria-label="速度 BPM" />
+                BPM</label
+              >
+              <span class="grow"></span>
+              <select id="stem" hidden aria-label="对照音轨"></select>
+              <button id="orig" hidden data-ico="wave" title="从当前位置对照听原始录音">原曲</button>
+              <button id="loop" data-ico="loop" title="循环所选区间">循环</button>
+            </div>
+            <canvas id="overview" aria-label="全曲音符分布，点击跳转"></canvas>
+            <div id="segments" hidden aria-label="乐段导航"></div>
+          </section>
+          <section class="panel editor">
+            <div class="row rolbar">
+              <strong>钢琴卷帘</strong><span class="division"></span>
+              <div id="hands" class="row"></div>
+              <span class="grow"></span>
+              <button id="minus" title="缩小" data-ico="minus"></button>
+              <button id="plus" title="放大" data-ico="plus"></button>
+              <button id="print" class="border" data-ico="score">五线谱</button>
+            </div>
+            <div id="notation" hidden></div>
+            <div id="roll"></div>
+            <div id="inspector" class="row wrap"></div>
+          </section>
+          <div class="row help">
+            <span>双击添加 · 拖动移音或调整时值 · 右键删除 · Shift 拖选乐段</span
+            ><span class="grow"></span><button id="tips" data-ico="help">操作指南</button>
+          </div>
+        </div>
+        <aside class="panel">
+          <nav class="row">
+            <button class="active" data-tab="assistant">改编助手</button
+            ><button data-tab="checks">检查 <span id="count"></span></button
+            ><button data-tab="info">作品</button>
+          </nav>
+          <div id="assistant" class="tab">
+            <div class="row">
+              <span class="tag">选中乐段</span><span class="grow"></span
+              ><button class="link" id="all">全曲</button>
+            </div>
+            <div class="row fields">
+              <label>起始小节<input id="first" type="number" min="1" value="1" /></label
+              ><label>结束小节<input id="last" type="number" min="1" value="4" /></label
+              ><label>声部<select id="hand"></select></label>
+            </div>
+            <div class="subtle" id="region"></div>
+            <textarea
+              id="prompt"
+              rows="4"
+              maxlength="4000"
+              placeholder="例如，左手轻一点，让右手旋律更突出…"
+              aria-label="修改要求或留言"
+            ></textarea>
+            <div class="row wrap" id="suggestions">
+              <button>左手轻一点</button><button>右手加八度</button><button>简化左手</button>
+            </div>
+            <div class="row actions">
+              <button id="note" class="border" data-ico="message">留言</button
+              ><button id="revise" class="primary" data-ico="spark">生成试听版</button>
+            </div>
+            <div id="proposal" hidden>
+              <strong id="reply"></strong>
+              <p id="details" class="muted"></p>
+              <div class="row">
+                <button class="border" id="hearA">听 A</button
+                ><button class="border" id="hearB">听 B</button
+                ><button class="primary" id="accept">采纳 B</button><button id="reject">放弃</button>
+              </div>
+            </div>
+            <details class="steps" id="decision" hidden>
+              <summary>查看修改记录</summary>
+              <ol id="steps"></ol>
+            </details>
+            <div class="row journal">
+              <strong>校订记录</strong><span class="grow"></span><span class="muted" id="logcount"></span>
+            </div>
+            <div id="log"></div>
+          </div>
+          <div class="tab" id="checks" hidden></div>
+          <div class="tab" id="info" hidden></div>
+        </aside>
+      </div>
+    </main>
+    <dialog id="compose">
+      <form id="create">
+        <div class="dialogTitle">
+          <h2>新建钢琴改编</h2>
+          <button class="close" type="button" data-ico="close" title="关闭"></button>
+        </div>
+        <label class="drop" id="drop"
+          ><input
+            hidden
+            type="file"
+            id="source"
+            accept=".mp3,.wav,.flac,.m4a,.ogg,.aac,.opus,.aiff,.webm,.mid,.midi"
+          /><b id="filename">拖入一首歌，或点击选择文件</b
+          ><span>MP3 · FLAC · WAV · M4A · MIDI 等　最长 10 分钟</span></label
+        >
+        <div class="row fields">
+          <label>作品名<input id="name" maxlength="100" placeholder="沿用文件名" /></label
+          ><label
+            >速度 BPM<input
+              type="number"
+              id="bpm"
+              min="20"
+              max="300"
+              step=".1"
+              placeholder="自动估计" /></label
+          ><label>最大手距（半音）<input type="number" id="span" value="12" min="5" max="18" /></label>
+        </div>
+        <details class="fold">
+          <summary>原曲分轨、第一拍与署名</summary>
+          <div class="row fields">
+            <label
+              >第一拍（秒）<input
+                type="number"
+                id="offset"
+                min="0"
+                max="60"
+                step="0.001"
+                placeholder="自动对齐" /></label
+            ><label>原曲作者<input id="composer" maxlength="100" /></label
+            ><label>钢琴改编<input id="arranger" maxlength="100" /></label>
+          </div>
+          <label
+            >音轨来源<select id="separation">
+              <option value="mix">直接分析 · 旋律与和声</option>
+              <option value="parts">导入已有分轨 · 与原曲同步</option>
+              <option id="autoOption" value="demucs" disabled>本机 Demucs · 未安装</option>
+            </select></label
+          >
+          <div id="parts" hidden></div>
+          <p class="muted" id="stemHint"></p>
+        </details>
+        <div class="row fields">
+          <label
+            >编制<select id="mode">
+              <option value="solo">钢琴独奏</option>
+              <option value="duet">四手联弹</option>
+            </select></label
+          >
+          <label
+            >参考风格<select id="style">
+              <option value="lyrical">抒情</option>
+              <option value="anime">动漫</option>
+              <option value="classical">古典</option>
+              <option value="jazz">爵士</option>
+              <option value="minimal">极简</option>
+            </select></label
+          >
+          <label
+            >难度<select id="difficulty">
+              <option value="easy">入门</option>
+              <option selected value="medium">中级</option>
+              <option value="hard">高级</option>
+            </select></label
+          >
+        </div>
+        <div class="row fields">
+          <label
+            >织体密度 <output id="den">56</output><input type="range" id="density" value="56" /></label
+          ><label>力度 <output id="eng">60</output><input type="range" id="energy" value="60" /></label
+          ><label class="row check"><input type="checkbox" id="pedal" checked />延音踏板</label>
+        </div>
+        <details class="fold">
+          <summary>旋律、左右手独立性与踏板</summary>
+          <div id="controls" class="row fields">
+            <label
+              >旋律保留 <output id="fid">88</output><input type="range" id="fidelity" value="88" /></label
+            ><label
+              >声部独立 <output id="ind">45</output
+              ><input type="range" id="independence" value="45" /></label
+            ><label
+              >参考权重 <output id="refout">50</output><input type="range" id="strength" value="50"
+            /></label>
+          </div>
+          <label
+            >换踏板间隔<select id="period">
+              <option value="1">每拍</option>
+              <option value="2" selected>每两拍</option>
+              <option value="4">每小节</option>
+            </select></label
+          >
+          <p class="muted">
+            降低旋律保留度可增加装饰变化。提高参考权重会让节奏、和弦与跳进更多地参考所选作品。
+          </p>
+        </details>
+        <label class="ref"
+          >参考谱 · 可多选 MIDI / MusicXML / MXL<input
+            type="file"
+            multiple
+            id="refs"
+            accept=".mid,.midi,.xml,.mxl,.musicxml"
+        /></label>
+        <details id="corpus">
+          <summary>从本地参考谱库选取</summary>
+          <div class="row">
+            <input id="lookup" aria-label="搜索参考谱库" placeholder="作曲家、曲名、琶音、疏朗…" /><button
+              class="border"
+              id="find"
+              type="button"
+            >
+              搜索
+            </button>
+          </div>
+          <div id="matches"></div>
+        </details>
+        <details class="fold" id="pairPanel">
+          <summary>从一对原曲与改编谱提取风格</summary>
+          <p class="muted">
+            选取同一首作品的两个版本。程序会尝试按旋律对齐小节，提取八度、填充和低音走向等统计。仅在本机保留名称和特征，可在上方谱库搜索。
+          </p>
+          <div class="row fields">
+            <label
+              >原曲录音或旋律 MIDI<input type="file" id="pairSong" accept="audio/*,.flac,.mid,.midi"
+            /></label>
+            <label>对应钢琴改编 MIDI<input type="file" id="pairPiano" accept=".mid,.midi" /></label>
+          </div>
+          <div class="row fields">
+            <label>参考名称<input id="pairName" maxlength="90" placeholder="例如，练习曲 01" /></label>
+            <label
+              >原曲 BPM<input
+                id="pairBpm"
+                type="number"
+                min="20"
+                max="300"
+                step=".1"
+                placeholder="自动估计"
+            /></label>
+            <label
+              >第一拍（秒）<input
+                id="pairOffset"
+                type="number"
+                min="0"
+                max="60"
+                step=".001"
+                placeholder="自动对齐"
+            /></label>
+          </div>
+          <button type="button" class="border" id="learnPair">提取并选用</button>
+          <p id="pairResult" class="muted" role="status"></p>
+        </details>
+        <div id="chosen" class="row wrap"></div>
+        <label
+          >改编想法（可选）<textarea
+            id="brief"
+            rows="2"
+            maxlength="4000"
+            placeholder="主歌抒情，副歌增强力度，尾声简约"
+          ></textarea>
+        </label>
+        <small class="muted" id="explain"></small>
+        <div class="row foot">
+          <small class="muted">文件在本机处理</small><span class="grow"></span
+          ><button class="primary" data-ico="spark">开始改编</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="midiPicker">
+      <form id="pianoForm">
+        <div class="dialogTitle">
+          <h2>校订已有钢琴谱</h2>
+          <button type="button" class="close" data-ico="close" title="关闭"></button>
+        </div>
+        <label>钢琴 MIDI<input type="file" id="pianoFile" accept=".mid,.midi" required /></label>
+        <label
+          >编制<select id="pianoMode">
+            <option value="solo">独奏 · 一轨或两轨</option>
+            <option value="duet">四手联弹 · 四轨</option>
+          </select></label
+        >
+        <p class="muted">
+          保留钢琴音高和力度，按音区分手。使用首个速度，起止时间量化到十六分音符。原文件的踏板和速度变化不会导入，请保留原件。
+        </p>
+        <div class="row foot"><span class="grow"></span><button class="primary">打开校订</button></div>
+      </form>
+    </dialog>
+    <dialog id="sheet">
+      <div class="dialogTitle">
+        <h2 id="heading"></h2>
+        <button class="close" data-ico="close" title="关闭"></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <dialog id="provider">
+      <form id="settings" autocomplete="off">
+        <div class="dialogTitle">
+          <h2>改编助手设置</h2>
+          <button type="button" class="close" data-ico="close" title="关闭"></button>
+        </div>
+        <p>
+          留空使用本地规则。连接兼容 Chat Completions
+          的模型后，改编想法和修改指令会发给你指定的服务，可能产生费用。
+        </p>
+        <label
+          >API Base URL<input id="url" type="url" maxlength="500" placeholder="https://…/v1"
+        /></label>
+        <label>模型名称<input id="llm" maxlength="150" placeholder="填写服务商提供的模型 ID" /></label>
+        <label
+          >API Key<input
+            id="key"
+            type="password"
+            maxlength="2048"
+            autocomplete="off"
+            placeholder="仅保留在当前页面"
+        /></label>
+        <label
+          >个人改编偏好（可选）<textarea
+            rows="2"
+            id="prefs"
+            maxlength="1200"
+            placeholder="例如，主歌轻柔，副歌用八度…"
+          ></textarea>
+        </label>
+        <label class="check"><input type="checkbox" id="remember" />仅在本机浏览器保存以上偏好</label>
+        <label class="check"
+          ><input type="checkbox" id="share" />校订时将选区最近三条相关留言发给模型</label
+        >
+        <small class="muted"
+          >测试连接会发送一次简短请求。模型可以读取偏好、参数、参考特征和选区音符。不会上传原始录音和完整参考谱。请只使用可信服务，切换服务时需重新填写密钥。</small
+        >
+        <div class="row foot">
+          <button type="button" id="offline">本地模式</button
+          ><button type="button" class="border" id="test">测试连接</button><span class="grow"></span
+          ><button class="primary">应用设置</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="busy" hidden role="status">
+      <div>
+        <div class="spinner"></div>
+        <strong></strong>
+        <p>请保留本地服务和这个页面</p>
+      </div>
     </div>
-    <canvas id="overview" aria-label="全曲音符分布，点击跳转"></canvas>
-   </section>
-   <section class="panel editor">
-    <div class="row rolbar">
-     <strong>钢琴卷帘</strong><span class="division"></span>
-     <div id="hands" class="row"></div><span class="grow"></span>
-     <button id="minus" title="缩小" data-ico="minus"></button>
-     <button id="plus" title="放大" data-ico="plus"></button>
-     <button id="print" class="border" data-ico="score">总谱</button>
-    </div>
-    <div id="roll"></div>
-    <div id="inspector" class="row wrap"></div>
-   </section>
-   <div class="row help"><span>双击添加 · 拖动移音或调整时值 · 右键删除 · Shift 拖选乐段</span><span class="grow"></span><button id="tips" data-ico="help">操作指南</button></div>
-  </div>
-  <aside class="panel">
-   <nav class="row"><button class="active" data-tab="assistant">改编助手</button><button data-tab="checks">检查 <span id="count"></span></button><button data-tab="info">作品</button></nav>
-   <div id="assistant" class="tab">
-    <div class="row"><span class="tag">选中乐段</span><span class="grow"></span><button class="link" id="all">全曲</button></div>
-    <div class="row fields"><label>起始小节<input id="first" type="number" min="1" value="1"></label><label>结束小节<input id="last" type="number" min="1" value="4"></label><label>声部<select id="hand"></select></label></div>
-    <div class="subtle" id="region"></div>
-    <textarea id="prompt" rows="4" maxlength="4000" placeholder="例如，左手轻一点，让右手旋律更突出…" aria-label="修改要求或留言"></textarea>
-    <div class="row wrap" id="suggestions"><button>左手轻一点</button><button>右手加八度</button><button>简化左手</button></div>
-    <div class="row actions"><button id="note" class="border" data-ico="message">留言</button><button id="revise" class="primary" data-ico="spark">生成试听版</button></div>
-    <div id="proposal" hidden>
-     <strong id="reply"></strong><p id="details" class="muted"></p>
-     <div class="row"><button class="border" id="hearA">听 A</button><button class="border" id="hearB">听 B</button><button class="primary" id="accept">采纳 B</button><button id="reject">放弃</button></div>
-    </div>
-    <div class="row journal"><strong>校订记录</strong><span class="grow"></span><span class="muted" id="logcount"></span></div>
-    <div id="log"></div>
-   </div>
-   <div class="tab" id="checks" hidden></div><div class="tab" id="info" hidden></div>
-  </aside>
- </div>
-</main>
-<dialog id="compose">
- <form id="create">
-  <div class="dialogTitle"><h2>新建钢琴改编</h2><button class="close" type="button" data-ico="close" title="关闭"></button></div>
-  <label class="drop" id="drop"><input hidden type="file" id="source" accept=".mp3,.wav,.flac,.m4a,.ogg,.aac,.opus,.aiff,.webm,.mid,.midi"><b id="filename">拖入一首歌，或点击选择文件</b><span>MP3 · FLAC · WAV · M4A · MIDI 等　最长 10 分钟</span></label>
-  <div class="row fields"><label>作品名<input id="name" maxlength="100" placeholder="沿用文件名"></label><label>速度 BPM<input type="number" id="bpm" min="20" max="300" step=".1" placeholder="自动估计"></label><label>最大手距（半音）<input type="number" id="span" value="12" min="5" max="18"></label></div>
-  <div class="row fields"><label>编制<select id="mode"><option value="solo">钢琴独奏</option><option value="duet">四手联弹</option></select></label>
-   <label>参考风格<select id="style"><option value="lyrical">抒情</option><option value="anime">动漫</option><option value="classical">古典</option><option value="jazz">爵士</option><option value="minimal">极简</option></select></label>
-   <label>难度<select id="difficulty"><option value="easy">入门</option><option selected value="medium">中级</option><option value="hard">高级</option></select></label></div>
-  <div class="row fields"><label>织体密度 <output id="den">56</output><input type="range" id="density" value="56"></label><label>力度 <output id="eng">60</output><input type="range" id="energy" value="60"></label><label class="row check"><input type="checkbox" id="pedal" checked>延音踏板</label></div>
-  <label class="ref">参考谱 · 可多选 MIDI / MusicXML / MXL<input type="file" multiple id="refs" accept=".mid,.midi,.xml,.mxl,.musicxml"></label>
-  <details id="corpus"><summary>从本地参考谱库选取</summary>
-<div class="row"><input id="lookup" aria-label="搜索参考谱库" placeholder="作曲家、曲名、琶音、疏朗…"><button class="border" id="find" type="button">搜索</button></div>
-<div id="chosen" class="row wrap"></div><div id="matches"></div></details>
-<label>改编想法（可选）<textarea id="brief" rows="2" maxlength="4000" placeholder="日系动画风格，力度强一些，织体更密集"></textarea></label>
-  <small class="muted" id="explain"></small>
-  <div class="row foot"><button type="button" class="border" id="demo">用原创示例试试</button><span class="grow"></span><button class="primary" data-ico="spark">开始改编</button></div>
- </form>
-</dialog>
-<dialog id="sheet"><div class="dialogTitle"><h2 id="heading"></h2><button class="close" data-ico="close" title="关闭"></button></div><div id="body"></div></dialog>
-<dialog id="provider"><form id="settings" autocomplete="off">
- <div class="dialogTitle"><h2>改编助手设置</h2><button type="button" class="close" data-ico="close" title="关闭"></button></div>
- <p>留空使用本地规则。连接兼容 Chat Completions 的模型后，改编想法和修改指令会发给你指定的服务，可能产生费用。</p>
- <label>API Base URL<input id="url" type="url" maxlength="500" placeholder="https://…/v1"></label>
- <label>模型名称<input id="llm" maxlength="150" placeholder="填写服务商提供的模型 ID"></label>
- <label>API Key<input id="key" type="password" maxlength="2048" autocomplete="off" placeholder="仅保留在当前页面"></label>
- <small class="muted">模型可以读取参数、参考特征和选区音符。不会上传原始录音和完整参考谱。请只使用可信服务，切换服务时需重新填写密钥。</small>
- <div class="row foot"><button type="button" id="offline">切回本地模式</button><span class="grow"></span><button class="primary">应用设置</button></div>
-</form></dialog>
-<div id="busy" hidden role="status"><div><div class="spinner"></div><strong></strong><p>请保留本地服务和这个页面</p></div></div>
-<div id="toast" hidden role="alert"></div>
-</body></html>
+    <div id="toast" hidden role="alert"></div>
+  </body>
+</html>

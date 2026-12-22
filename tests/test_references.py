@@ -33,7 +33,7 @@ def library(tmp_path, monkeypatch):
 
 def test_scan_and_rank(library):
     stats = references.rebuild(library)
-    assert stats == dict(indexed=3, failed=1, duplicates=0, pdf=1)
+    assert stats == {"indexed": 3, "failed": 1, "duplicates": 0, "pdf": 1}
     assert len(references.search("")) == 3
     assert references.search("无此作品") == []
     assert references.search("Chopin 琶音")[0]["name"] == "Chopin · A"
@@ -45,7 +45,17 @@ def test_scan_and_rank(library):
     assert references.search("八度")[0] == references.search("wide")[0]
     saved = (library.parent / "state" / "references.json").read_text(encoding="utf-8")
     assert "private-music" not in saved and ".mid" not in saved.lower()
-    assert set(json.loads(saved)[0]) == {"id", "name", "density", "span", "velocity", "arpeggio"}
+    assert set(json.loads(saved)[0]) == {
+        "id",
+        "name",
+        "density",
+        "span",
+        "velocity",
+        "arpeggio",
+        "motifs",
+    }
+    motifs = references.search("肖邦 琶音")[0]["motifs"]
+    assert motifs == [{"mask": 85, "motion": "up", "blocks": 0, "leaps": 0, "count": 1}]
 
 
 def test_stable_ids_and_empty_refresh(library, tmp_path):
@@ -70,3 +80,26 @@ def test_cli_reports_unsupported_pdf(library, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["iori.references", str(library)])
     assert references.main() == 0
     assert "PDF" in capsys.readouterr().out
+
+
+def test_search_ranks_local_motif_shapes(library):
+    _fixture(library / "Chopin" / "Desc.mid", [(84,), (76,), (68,), (60,)])
+    _fixture(library / "Chopin" / "Wave.mid", [(60,), (67,), (64,), (67,)])
+    references.rebuild(library)
+    assert references.search("肖邦上行")[0]["name"] == "Chopin · A"
+    assert references.search("chopin descending")[0]["name"] == "Chopin · Desc"
+    assert references.search("肖邦跳进")[0]["name"] == "Chopin · Desc"
+    result = references.search("肖邦往复")[0]
+    assert result["name"] == "Chopin · Wave"
+    assert references.by_ids([result["id"]])[0]["motifs"] == result["motifs"]
+
+
+def test_existing_indexes_with_summary_features_still_load(library):
+    references.rebuild(library)
+    state = library.parent / "state" / "references.json"
+    items = json.loads(state.read_text(encoding="utf-8"))
+    for item in items:
+        item.pop("motifs")
+    state.write_text(json.dumps(items), encoding="utf-8")
+    assert references.search("Chopin 琶音")[0]["name"] == "Chopin · A"
+    assert len(references.search("肖邦上行")) == 2

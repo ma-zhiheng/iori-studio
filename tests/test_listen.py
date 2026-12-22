@@ -20,7 +20,7 @@ def _scale(path):
         f.setparams((1, 2, 16000, 0, "NONE", "none"))
         for key in keys:
             hz = 440 * 2 ** ((key - 69) / 12)
-            tone = np.sin(2 * np.pi * hz * t) * (t < .46)
+            tone = np.sin(2 * np.pi * hz * t) * (t < 0.46)
             f.writeframes((tone * 16000).astype("<i2").tobytes())
     return keys
 
@@ -45,7 +45,14 @@ def test_audio_decoders(extension, tmp_path):
     keys = _scale(wav)
     compressed = wav.with_suffix("." + extension)
     subprocess.run(
-        [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", str(wav), str(compressed)],
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-v",
+            "error",
+            "-i",
+            str(wav),
+            str(compressed),
+        ],
         check=True,
     )
     sheet = transcribe(compressed, bpm=120)
@@ -73,16 +80,36 @@ def test_midi_skyline_tempo_and_harmony(tmp_path):
     track.append(mido.MetaMessage("set_tempo", tempo=600000))
     for pitches in ((48, 52, 55, 72), (45, 48, 52, 69)):
         for i, pitch in enumerate((*pitches, 84)):
-            track.append(mido.Message("note_on", velocity=88, note=pitch, channel=9 if i == 4 else 0))
+            track.append(
+                mido.Message(
+                    "note_on", velocity=88, note=pitch, channel=9 if i == 4 else 0
+                )
+            )
         for i, pitch in enumerate((*pitches, 84)):
-            track.append(mido.Message("note_off", note=pitch, time=0 if i else 960, channel=9 if i == 4 else 0))
+            track.append(
+                mido.Message(
+                    "note_off",
+                    note=pitch,
+                    time=0 if i else 960,
+                    channel=9 if i == 4 else 0,
+                )
+            )
     file.save(path)
     sheet = transcribe(path)
     assert sheet["bpm"] == 100
     assert [n["p"] for n in sheet["melody"]] == [72, 69]
-    assert sheet["chords"] == [{"t": 0, "root": 0, "minor": False}, {"t": 2, "root": 9, "minor": True}]
-    assert extract_reference(path) == {
-        "name": "changes", "density": 2., "span": 24., "velocity": 88, "arpeggio": 0.,
+    assert sheet["chords"] == [
+        {"t": 0, "root": 0, "minor": False},
+        {"t": 2, "root": 9, "minor": True},
+    ]
+    profile = extract_reference(path)
+    assert isinstance(profile.pop("motifs"), list)
+    assert profile == {
+        "name": "changes",
+        "density": 2.0,
+        "span": 24.0,
+        "velocity": 88,
+        "arpeggio": 0.0,
     }
 
 
@@ -107,7 +134,7 @@ def test_musicxml_chord_backup_and_pickup(extension, tmp_path):
         path.write_text(score, encoding="utf8")
     profile = extract_reference(path)
     assert profile["density"] == 4
-    assert profile["arpeggio"] == pytest.approx(1 / 3, abs=.001)
+    assert profile["arpeggio"] == pytest.approx(1 / 3, abs=0.001)
     assert profile["span"] == 6.25
     json.dumps(profile, allow_nan=False)
 

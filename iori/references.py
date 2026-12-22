@@ -19,9 +19,17 @@ from .store import home
 _FORMATS = {".mid", ".midi", ".xml", ".musicxml", ".mxl"}
 _INDEX = "references.json"
 _COMPOSERS = {
-    "肖邦": "chopin", "蕭邦": "chopin", "萧邦": "chopin", "李斯特": "liszt",
-    "巴赫": "bach", "贝多芬": "beethoven", "莫扎特": "mozart", "德彪西": "debussy",
-    "拉赫玛尼诺夫": "rachmaninoff", "舒伯特": "schubert", "舒曼": "schumann",
+    "肖邦": "chopin",
+    "蕭邦": "chopin",
+    "萧邦": "chopin",
+    "李斯特": "liszt",
+    "巴赫": "bach",
+    "贝多芬": "beethoven",
+    "莫扎特": "mozart",
+    "德彪西": "debussy",
+    "拉赫玛尼诺夫": "rachmaninoff",
+    "舒伯特": "schubert",
+    "舒曼": "schumann",
 }
 
 # Each keyword is a ranking preference, not a genre or authorship claim.
@@ -34,12 +42,21 @@ _FEATURES = {
     "close": "小跨度 紧凑 close compact",
     "soft": "柔和 轻柔 轻奏 弱奏 安静 soft gentle quiet",
     "loud": "有力 强奏 激昂 响亮 loud strong",
+    "up": "上行 ascending rising",
+    "down": "下行 descending falling",
+    "arch": "拱形 先升后降 先上后下 arch",
+    "dip": "先降后升 先下后上 dip",
+    "wave": "波浪 往复 交替 alternate alternating wave",
+    "offbeat": "弱拍 反拍 offbeat",
+    "leaps": "跳进 leaps",
 }
 _ALIASES = {word: key for key, words in _FEATURES.items() for word in words.split()}
-_TERMS = re.compile("|".join(
-    re.escape(word) if not word.isascii() else rf"\b{word}\b"
-    for word in sorted(_ALIASES, key=len, reverse=True)
-))
+_TERMS = re.compile(
+    "|".join(
+        re.escape(word) if not word.isascii() else rf"\b{word}\b"
+        for word in sorted(_ALIASES, key=len, reverse=True)
+    )
+)
 
 
 def _normalize(text: str) -> str:
@@ -69,8 +86,9 @@ def rebuild(folder: Path, *, progress: bool = False) -> dict:
     junction = getattr(os.path, "isjunction", lambda p: False)
     scanned = 0
     for base, dirs, files in os.walk(folder, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".")
-                         and not junction(Path(base) / d))
+        dirs[:] = sorted(
+            d for d in dirs if not d.startswith(".") and not junction(Path(base) / d)
+        )
         for filename in sorted(files):
             path = Path(base) / filename
             ext = path.suffix.lower()
@@ -94,13 +112,17 @@ def rebuild(folder: Path, *, progress: bool = False) -> dict:
     if not seen:
         return stats
     destination = home() / _INDEX
-    tmp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent, delete=False)
+    temp_path = None
     try:
-        with tmp:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=destination.parent, delete=False
+        ) as tmp:
+            temp_path = Path(tmp.name)
             json.dump(list(seen.values()), tmp, ensure_ascii=False, allow_nan=False)
-        os.replace(tmp.name, destination)
+        os.replace(temp_path, destination)
     finally:
-        Path(tmp.name).unlink(missing_ok=True)
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
     stats["indexed"] = len(seen)
     return stats
 
@@ -116,15 +138,31 @@ def _load() -> list[dict]:
 
 def _rank(item: dict, preferences: set[str]) -> float:
     arp = item["arpeggio"]
-    density = min(1., item["density"] / 10)
-    reach = min(1., item["span"] / 18)
+    density = min(1.0, item["density"] / 10)
+    reach = min(1.0, item["span"] / 18)
     attack = item["velocity"] / 127
     scores = {
-        "arpeggio": arp, "block": (1 - arp + density) / 2,
-        "dense": density, "sparse": 1 - density, "wide": reach, "close": 1 - reach,
-        "soft": 1 - attack, "loud": attack,
+        "arpeggio": arp,
+        "block": (1 - arp + density) / 2,
+        "dense": density,
+        "sparse": 1 - density,
+        "wide": reach,
+        "close": 1 - reach,
+        "soft": 1 - attack,
+        "loud": attack,
     }
-    return sum(scores[k] for k in preferences)
+    # Indexes built without local motifs still support the original queries.
+    motifs = item.get("motifs", [])
+    total = sum(m["count"] for m in motifs) or 1
+    for m in motifs:
+        weight = m["count"] / total
+        direction = m["motion"]
+        scores[direction] = scores.get(direction, 0) + weight
+        scores["leaps"] = scores.get("leaps", 0) + weight * m["leaps"] / 100
+        offbeat = (m["mask"] & 0b11101110).bit_count()
+        ratio = offbeat / max(1, m["mask"].bit_count())
+        scores["offbeat"] = scores.get("offbeat", 0) + weight * ratio
+    return sum(scores.get(k, 0) for k in sorted(preferences))
 
 
 def search(query: str, limit: int = 6) -> list[dict]:
@@ -140,8 +178,13 @@ def search(query: str, limit: int = 6) -> list[dict]:
                 yield item
 
     return heapq.nsmallest(
-        max(0, min(limit, 100)), results(),
-        key=lambda item: (-_rank(item, preferences), item["name"].casefold(), item["id"]),
+        max(0, min(limit, 100)),
+        results(),
+        key=lambda item: (
+            -_rank(item, preferences),
+            item["name"].casefold(),
+            item["id"],
+        ),
     )
 
 
@@ -157,14 +200,18 @@ def by_ids(ids: list[str]) -> list[dict]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="建立 Iori 本地参考谱库，支持 MIDI、MusicXML 和 MXL。")
+    parser = argparse.ArgumentParser(
+        description="建立 Iori 本地参考谱库，支持 MIDI、MusicXML 和 MXL。"
+    )
     parser.add_argument("folder", type=Path, help="递归读取此文件夹，成功后替换旧索引")
     args = parser.parse_args()
     try:
         stats = rebuild(args.folder, progress=True)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    print(f"已索引 {stats['indexed']} 份，重复 {stats['duplicates']} 份，读取失败 {stats['failed']} 份。")
+    print(
+        f"已索引 {stats['indexed']} 份，重复 {stats['duplicates']} 份，读取失败 {stats['failed']} 份。"
+    )
     if stats["pdf"]:
         print(f"跳过 {stats['pdf']} 份 PDF。请先转为 MIDI 或 MusicXML。")
     if not stats["indexed"]:

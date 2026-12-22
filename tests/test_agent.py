@@ -147,3 +147,149 @@ def test_bad_reply_redaction(mock_api, score, reply):
         agent.revise(score, "softer", 1, 3, "L", CONFIG)
     assert CONFIG["key"] not in str(exc.value)
     assert len(requests) == 1
+
+
+def test_connection_real_loopback_without_project_or_auth():
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+
+    requests = []
+
+    class FakeProvider(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, request, self.headers.get("Authorization")))
+            replies = [{"ok": True}, {"settings": {"style": "jazz"}},
+                       {"tool": "inspect"}, {"tool": "propose", "ops": [{"kind": "dynamics", "value": -5}]},
+                       {"tool": "finish"}]
+            response = {"choices": [{"message": {"content": json.dumps(replies[len(requests)-1])}}]}
+            body = json.dumps(response).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with HTTPServer(("127.0.0.1", 0), FakeProvider) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            cfg = {"url": f"http://127.0.0.1:{server.server_port}/v1", "model": "local",
+                   "preferences": "private musical preference"}
+            assert agent.test_connection(cfg)["trace"]
+            settings = agent.plan(ANALYSIS, {}, [], "jazz", cfg)["settings"]
+            assert settings == {"style": "jazz"}
+            doc = {"settings": settings, "notes": [{"id": "a", "t": 0, "d": 1, "p": 59, "v": 70, "hand": "L"}]}
+            assert agent.revise(doc, "softer", 0, 4, "L", cfg)["notes"][0]["v"] == 65
+        finally:
+            server.shutdown()
+            worker.join(timeout=3)
+    assert len(requests) == 5
+    assert all(path == "/v1/chat/completions" and not auth for path, _, auth in requests)
+    assert "private musical preference" not in json.dumps(requests[0])
+    assert "private musical preference" in json.dumps(requests[1])
+
+
+@pytest.fixture
+def piece():
+    from iori import demo, arrange, phrases
+    a = demo.seaside()
+    a["sections"] = phrases.detect_sections(a)
+    settings = dict(mode="solo", style="anime", difficulty="hard", bpm=84,
+                    density=65, energy=54, pedal=True, span=12)
+    return {**a, "settings": settings, "notes": arrange.arrange(a, settings)}
+
+
+def test_no_charge_on_blank_prompt(piece):
+    result = agent.plan(piece, piece["settings"], [], " ", CONFIG)
+    assert result["settings"] == piece["settings"]
+
+
+def test_role_planning_and_preferences(piece):
+    cfg = {"preferences": "古典，密度50，主歌柔和"}
+    plan = agent.plan(piece, piece["settings"], [], "爵士，副歌强烈饱满，尾声留白", cfg)
+    settings = plan["settings"]
+    assert settings["style"] == "jazz"
+    assert settings["density"] == 50
+    verse, chorus, outro = settings["section_plan"]
+    assert verse["energy"] == 28
+    assert chorus["energy"] == 82 and chorus["density"] == 82
+    assert outro["sparse"] is True
+
+
+def test_provider_section_whitelist(mock_api, piece):
+    requests = mock_api([{"settings": {"energy": True, "difficulty": "easy"},
+                          "section_plan": [{"id": "A1", "energy": 50, "octave": 1, "hand": "R2",
+                                            "style": "classical", "sparse": False, "density": -5}]}])
+    original = piece["settings"]
+    plan = agent.plan(piece, original, [{"motifs": ["hidden-fragment"]}], "new arrangement", CONFIG)
+    assert "hidden-fragment" not in json.dumps(requests)
+    patch = plan["settings"]["section_plan"][0]
+    assert patch["octave"] == 1 and patch["energy"] == 50 and patch["style"] == "classical"
+    assert patch["density"] >= 0 and "hand" not in patch
+    assert plan["settings"]["energy"] == original["energy"]
+
+
+def test_bad_provider_section(mock_api, piece):
+    mock_api([{"settings": {}, "section_plan": [{"id": "NotASection"}]}])
+    with pytest.raises(ValueError):
+        agent.plan(piece, piece["settings"], [], "edit", CONFIG)
+
+
+def test_regenerate_respects_other_hands_and_boundary(piece):
+    result = agent.revise(piece, "副歌重新编配古典左手伴奏，保持右手不变", 0, 48, "all", {})
+    assert result["diff"]["hands"] == ["L"]
+    assert result["diff"]["added"] + result["diff"]["removed"] > 0
+
+    def untouched(notes):
+        return [n for n in notes if not (16 <= n["t"] < 32 and n["hand"] == "L")]
+    assert untouched(result["notes"]) == untouched(piece["notes"])
+
+
+def test_explicit_hands_and_negation(score):
+    result = agent.revise(score, "左手不要太响，右手不变", 0, 4, "all", {})
+    assert result["diff"]["hands"] == ["L"] and result["diff"]["velocity"] == 4
+    with pytest.raises(ValueError):
+        agent.revise(score, "保持右手不动，左手不要加八度", 0, 8, "all", {})
+
+
+def test_roll_and_subdivide_without_lost_note_endings(score):
+    score["notes"] = [{"id": str(i), "t": 0, "d": 2, "v": 70, "p": p, "hand": "R"}
+                      for i, p in enumerate((60, 64, 67))]
+    down = agent.revise(score, "右手下行琶音", 0, 2, "R", {})
+    assert [n["p"] for n in down["notes"]] == [67, 64, 60]
+    assert all(n["t"] + n["d"] == 2 for n in down["notes"])
+    pulsed = agent.revise(score, "细分成八分音符", 0, 2, "R", {})
+    assert len(pulsed["notes"]) == 12
+    assert len({n["id"] for n in pulsed["notes"]}) == 12
+
+
+def test_crescendo_and_movement(score):
+    change = agent.revise(score, "第2小节右手渐强", 0, 8, "all", {})
+    velocities = [n["v"] for n in change["notes"] if n["hand"] == "R"]
+    assert velocities[:5] == [65] * 5 and velocities[-1] == 85
+    shifted = agent.revise(score, "右手推迟半拍", 1, 4, "R", {})
+    assert shifted["diff"]["onset"] == 3 and shifted["diff"]["start"] == 1
+    assert [n["t"] for n in shifted["notes"] if n["id"] == "R-1"] == [1.5]
+    with pytest.raises(ValueError):
+        agent.revise(score, "提前半拍", 0, 4, "R", {})
+
+
+@pytest.mark.parametrize("opt_in", [False, True])
+def test_comments_private_and_scoped(mock_api, score, opt_in):
+    score["comments"] = [{"text": "unrelated", "start": 0, "end": 3, "hand": "R"},
+                         {"text": "context-eligible", "start": 1, "end": 2, "hand": "L"}]
+    requests = mock_api([{"tool": "propose", "ops": [{"kind": "dynamics", "value": 6}]}, {"tool": "finish"}])
+    agent.revise(score, "louder", 1, 3, "L", {**CONFIG, "share_comments": opt_in})
+    payload = json.dumps(requests)
+    assert ("context-eligible" in payload) is opt_in and "unrelated" not in payload
+
+
+def test_local_comment_reuse(score):
+    score["comments"] = [{"text": "左手轻一点", "start": 1, "end": 4, "hand": "L"}]
+    assert agent.revise(score, "按上条留言改", 1, 3, "L", {})["diff"]["velocity"] == 2
+    with pytest.raises(ValueError):
+        agent.revise(score, "按上条留言改", 1, 3, "R", {})
