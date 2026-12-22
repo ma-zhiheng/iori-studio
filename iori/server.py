@@ -127,18 +127,36 @@ def learn_pair(
         return {k: v for k, v in profile.items() if k in {"id", "name", "pair"}}
 
 
+def _local_provider():
+    provider = getattr(app.state, "local_provider", None)
+    return provider if provider and provider.alive() else None
+
+
 @app.get("/api/capabilities")
 def capabilities():
     return {
+        "local_model": bool(_local_provider()),
         "blender": render.has_blender(),
         "demucs": stems.available(),
         "pitch": stems.pitch_available(),
     }
 
 
+def _resolve(config: Provider) -> Provider:
+    """The browser selects a mode. It never needs our private endpoint or key."""
+    if not config.local_model:
+        return config
+    if config.url or config.model or config.key:
+        raise ValueError("本机 AI 模式不能同时设置外部模型接口。")
+    runtime = _local_provider()
+    if not runtime:
+        raise ValueError("本机 AI 未启动，请使用 --local-ai 启动或切换到本地规则。")
+    return config.model_copy(update=runtime)
+
+
 @app.post("/api/test")
 def test_provider(config: Provider):
-    return agent.test_connection(config.model_dump())
+    return agent.test_connection(_resolve(config).model_dump())
 
 
 @app.post("/api/import")
@@ -162,6 +180,7 @@ def create(
     parts: list[UploadFile] | None = File(None),
 ):
     opts = Input.model_validate_json(options)
+    opts.config = _resolve(opts.config)
     with tempfile.TemporaryDirectory(dir=store.home()) as tmp:
         return with_audit(
             pipeline.ingest(opts, tmp, source, parts or [], refs or [], heavy)
@@ -223,7 +242,7 @@ def preview(pid: str, data: RequestEdit):
     if data.base != doc["latest"]:
         raise HTTPException(409, "已有新版本，请重新打开。")
     result = agent.revise(
-        score, msg.text, msg.start, msg.end, msg.hand, data.config.model_dump()
+        score, msg.text, msg.start, msg.end, msg.hand, _resolve(data.config).model_dump()
     )
     notes = [Note.model_validate(n).model_dump() for n in result["notes"]]
     validate_notes({**score, "notes": notes})

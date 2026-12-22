@@ -371,6 +371,7 @@ label {
 .fields input,
 .fields select,
 dialog label textarea,
+#assistantMode,
 dialog label input {
   display: block;
   margin-top: 6px;

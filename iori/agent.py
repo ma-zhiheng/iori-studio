@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from . import intent, phrasing
 from .arrange import arrange, audit, transform
 
 _SKILL = Path(__file__).resolve().parents[1] / "skills/piano-arrangement/SKILL.md"
@@ -78,12 +79,15 @@ def _chat(config, messages):
     if not model:
         raise ValueError("请填写模型名称。")
     headers = {"Authorization": f"Bearer {key}"} if key else {}
+    body = {"model": model, "messages": messages, "stream": False}
+    if config.get("local_model") is True:
+        # Constrain the managed llama.cpp decoder, never repair malformed JSON
+        # after the fact or assume that third-party endpoints support this flag.
+        body["response_format"] = {"type": "json_object"}
     # Never expose upstream response bodies or credentials in error messages.
     try:
         with httpx.Client(timeout=45, follow_redirects=False, trust_env=False) as client:
-            with client.stream("POST", url, headers=headers, json={
-                "model": model, "messages": messages, "stream": False,
-            }) as r:
+            with client.stream("POST", url, headers=headers, json=body) as r:
                 if r.status_code != 200:
                     raise ValueError(f"模型请求未成功（HTTP {r.status_code}），请检查服务地址、模型和密钥。")
                 data = bytearray()
@@ -225,7 +229,7 @@ def _local_plan(phrase):
                 patch[k] = choice
                 break
     for k, low, high in [
-        ("energy", r"柔和|温柔|安静|克制|柔美|轻柔|轻一|渐弱|gentle|quiet|soft", r"激昂|热血|燃|壮阔|强烈|有力|渐强|突出|powerful|intense"),
+        ("energy", r"柔和|温柔|安静|克制|柔美|轻柔|轻一|渐弱|gentle|quiet|soft", r"激昂|热血|燃|壮阔|强烈|有力|渐强|加大力度|突出|powerful|intense"),
         ("density", r"极简|简洁|留白|稀疏|轻薄|简化|sparse|minimal", r"丰富|丰满|密集|饱满|密度高|dense|rich"),
     ]:
         if re.search(low, phrase, re.I):
@@ -300,12 +304,14 @@ def plan(analysis, settings, references, prompt, config):
             if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] not in allowed:
                 raise ValueError("模型引用了不存在的乐段。")
             scoped.setdefault(item["id"], {}).update(_valid_settings(item, section=True))
-    else:
-        patch, local, missing = _local_brief(prompt[:4000], sections)
-        result.update(patch)
-        warnings.extend(missing)
-        for sid, hints in local.items():
-            scoped.setdefault(sid, {}).update(hints)
+    # Keep explicit player controls when a small model merely echoes the input.
+    patch, local, missing = _local_brief(prompt[:4000], sections)
+    if remote and (patch or local):
+        warnings.append("按本次指令核对风格与分段参数")
+    result.update(patch)
+    warnings.extend(missing)
+    for sid, hints in local.items():
+        scoped.setdefault(sid, {}).update(hints)
 
     changes = [f"{label} {result[k]}" for k, label in _LABEL.items()
                if k in result and result[k] != settings.get(k)]
@@ -333,7 +339,7 @@ def plan(analysis, settings, references, prompt, config):
             "trace": trace}
 
 
-def _op_targets(part, sections, scope):
+def _op_targets(part, sections, scope, *, protect=False):
     """Resolve musical references inside the already authorized time range."""
     start, end, _ = scope
     bars = re.search(r"(?:第\s*(\d+)(?:\s*[至到–—-]\s*(\d+))?\s*小节|"
@@ -347,39 +353,99 @@ def _op_targets(part, sections, scope):
             return [(start, end)]
         targets = [(s["start"], s["end"]) for s in targets]
     matches = [(max(a, start), min(b, end)) for a, b in targets if a < end and b > start and b > a]
-    if not matches:
+    if not matches and not (protect and targets and all(0 <= a < b for a, b in targets)):
         raise ValueError("选区中找不到指定小节或乐段。请调整选区或使用乐段编号。")
     return matches
+
+
+_PLAYER = re.compile(
+    r"第([一二12])(?:位(?:演奏者)?|人|钢琴|演奏者)|([一二12])号(?:演奏者)?|"
+    r"\b(first|second)\s+(?:player|pianist)\b|(?<![a-z])(primo|secondo)(?![a-z])"
+)
+_HAND_CODE = re.compile(r"(?<![a-z0-9])([lr])([12])(?![a-z0-9])")
+
+
+def _edit_parts(text):
+    # Keep "secondo left and right" together when separating distinct edits.
+    text = re.sub(r"\b(?:left(?: hand)? and right|right(?: hand)? and left)(?: hands?)?\b",
+                  "both hands", text.lower())
+    split = _SEP + r"|(?:\s+and\s+)(?=(?:left|right|keep|preserve|don't|do not|make|soften)\b)"
+    for part in re.split(split, text):
+        if not part.strip():
+            continue
+        part = phrasing.normalize(part)
+        # Negative instructions protect a voice. "Not too loud" is a positive
+        # request to reduce velocity, unlike "don't soften the left".
+        part = re.sub(r"(?:别|不要|不能|不想)太(?:大声|响|重|强)|not too loud", "轻一点", part)
+        part = re.sub(r"(?:别|不要|不能|不想)太(?:密|复杂)|not too dense", "稀疏", part)
+        yield part, bool(re.search(
+            rf"{_NEG}|保持|不变|不改|不动|保留|照旧|勿动|不碰|勿改|unchanged|untouched|keep\b|preserve",
+            part,
+        ))
+
+
+def _voices(part, score, hand, protect=False):
+    """Resolve pianist identity before parsing ordinals such as second chorus."""
+    duet = score["settings"].get("mode") == "duet"
+    players = {"2" if token in ("二", "2", "second", "secondo") else ""
+               for match in _PLAYER.finditer(part) for token in match.groups() if token}
+    part = _PLAYER.sub(" ", part)
+    # In a long piece L2 can also name a section. Never guess which one.
+    labels = {s["id"].lower() for s in score.get("sections", [])}
+
+    def hand_name(code):
+        if code[0] in labels:
+            if not duet:
+                return code[0]
+            raise ValueError("声部缩写与乐段编号重名，请写明演奏者、手部和小节。")
+        players.add("2" if code[2] == "2" else "")
+        return " 左手 " if code[1] == "l" else " 右手 "
+
+    part = _HAND_CODE.sub(hand_name, part)
+    if len(players) > 1 or ("2" in players and not duet):
+        raise ValueError("请检查编制，并分别说明每位演奏者的修改要求。")
+    left = bool(re.search(r"左手|\bleft\b|(?<![a-z0-9])l(?![a-z0-9])", part))
+    right = bool(re.search(r"右手|\bright\b|(?<![a-z0-9])r(?![a-z0-9])", part))
+    both = (left and right) or bool(re.search(r"双手|两手|both hands", part))
+    if not (left or right or both) and re.search(r"伴奏|accompaniment", part) and hand == "all":
+        left = True
+    if not (left or right or both or players):
+        return part, ()
+    if not players and duet and hand == "all" and both:
+        raise ValueError("联弹时请指定哪位演奏者的双手。")
+    inferred = ("2",) if hand.endswith("2") else ("",)
+    suffixes = players or (("", "2") if duet and protect else inferred)
+    sides = ("L", "R") if both or left == right else ("L" if left else "R",)
+    return part, tuple(side + suffix for suffix in suffixes for side in sides)
+
+
+def _protected_ranges(parts, score, scope):
+    protected = []
+    for part, negative in parts:
+        if negative:
+            part, voices = _voices(part, score, scope[2], protect=True)
+            if voices:
+                for a, b in _op_targets(part, score.get("sections", []), scope, protect=True):
+                    protected.extend((a, b, h) for h in voices)
+                    if len(protected) > 256:
+                        raise ValueError("需保留的乐段过多，请缩小选区。")
+    return protected
 
 
 def _local_ops(text, scope, score, preferences):
     """Translate short bilingual requests to the same validated ops used online."""
     ops = []
     hand = scope[2]
-    for part in re.split(_SEP + r"|(?:\s+and\s+)(?=(?:left|right)\b)", text.lower()):
-        if not part.strip():
+    parts = list(_edit_parts(text))
+    protected = _protected_ranges(parts, score, scope)
+    for part, negative in parts:
+        if negative:
             continue
-        # Negative instructions protect a voice. "Not too loud" is a positive
-        # request to reduce velocity, unlike "don't soften the left".
-        part = re.sub(r"(?:别|不要|不能|不想)太(?:大声|响|重|强)|not too loud", "轻一点", part)
-        part = re.sub(r"(?:别|不要|不能|不想)太(?:密|复杂)|not too dense", "稀疏", part)
-        if re.search(rf"{_NEG}|保持|不变|不改|不动|不动它|保留|unchanged|keep\b|preserve", part):
-            continue
-        side = hand
-        left = bool(re.search(r"左手|\bleft\b|\bl2?\b", part))
-        right = bool(re.search(r"右手|\bright\b|\br2?\b", part))
-        second = bool(re.search(r"第二(位|人|钢琴)|二号|secondo|\b[lr]2\b", part))
-        if left == right and not right and re.search(r"伴奏|accompaniment", part) and hand == "all":
-            left = True
-        if left != right:
-            side = ("L" if left else "R") + ("2" if second or hand.endswith("2") else "")
-        if side != hand and hand != "all":
+        part, voices = _voices(part, score, hand)
+        if hand != "all" and any(h != hand for h in voices):
             raise ValueError("指令涉及其他手部，请先调整编辑范围。")
+        sides = voices or (hand,)
         targets = _op_targets(part, score.get("sections", []), scope)
-
-        def add(kind, value, **fields):
-            for a, b in targets:
-                ops.append({"kind": kind, "value": value, "hand": side, "start": a, "end": b, **fields})
 
         part = re.sub(r"第\s*\d+(?:\s*[至到–—-]\s*\d+)?\s*小节|"
                       r"\bbars?\s*\d+(?:\s*(?:to|[-–])\s*\d+)?|\b[a-z]\d+\b", "", part)
@@ -389,9 +455,26 @@ def _local_ops(text, scope, score, preferences):
         hints = _local_plan(part)
         if re.search(r"换成|改成|改为", part) and re.search(r"伴奏|织体|琶音|节奏型", part):
             regen = True
-        if regen or (hints.get("style") and not re.search(r"琶音|arpegg", part)):
-            if side == "all" and not (left or right) and not re.search(r"全部|双手|both|all hands", part):
-                side = "L"
+        rebuild = regen or (hints.get("style") and not re.search(r"琶音|arpegg", part))
+        if rebuild and sides == ("all",) and not re.search(r"全部|双手|both|all hands", part):
+            sides = ("L",)
+
+        def add(kind, value, *, ranges=targets, hands=sides, **fields):
+            for a, b in ranges:
+                locked = {h for lo, hi, h in protected if a < hi and lo < b}
+                covered = {h for lo, hi, h in protected if lo <= a and b <= hi}
+                if locked and hands == ("all",) and locked == covered:
+                    allowed = sorted({n["hand"] for n in score["notes"] if a <= n["t"] < b} - locked)
+                else:
+                    allowed = hands
+                if not allowed or any(h in locked or (h == "all" and locked) for h in allowed):
+                    raise ValueError("该操作涉及要求保留的手部，请分开指定声部与小节。")
+                for side in allowed:
+                    ops.append({"kind": kind, "value": value, "hand": side, "start": a, "end": b, **fields})
+                    if len(ops) > _MAX_ACTIONS:
+                        raise ValueError(f"一次最多可提出 {_MAX_ACTIONS} 个修改。")
+
+        if rebuild:
             default = _local_plan(preferences)
             cfg = score["settings"]
             genre = hints.get("style") or default.get("style")
@@ -413,11 +496,15 @@ def _local_ops(text, scope, score, preferences):
             add("arpeggiate", -.25 if re.search(r"下行|descending|down", part) else .25)
         elif re.search(r"重复音|连打|重复敲|连击|反复敲|细分|subdivide|reiterate|repeated notes", part):
             add("subdivide", interval)
+        part = intent.without_coordinates(part)
+        delta = intent.velocity_delta(part)
         intensity = re.search(r"(?:力度|velocity)\s*([+-]?\d{1,3})", part)
         if re.search(r"渐强|crescendo|\bcresc\b", part) and not re.search("decrescendo", part):
             add("crescendo", 20)
         elif re.search(r"渐弱|diminuendo|decrescendo", part):
             add("crescendo", -20)
+        elif delta is not None:
+            add("dynamics", delta)
         elif intensity:
             add("dynamics", int(intensity[1]))
         elif re.search(r"轻|柔|弱|小声|安静|减小|降低力度|降低音量|quiet|soft|gentl", part):
@@ -425,7 +512,10 @@ def _local_ops(text, scope, score, preferences):
         elif re.search(r"响|强调|加重|重一|强|力度大|突出|饱满|有力|loud|strong|accent", part):
             add("dynamics", 12)
         transpose = re.search(r"升高?|降低?|移调|上移|下移|transpose|move up|move down", part)
-        if transpose and not re.search(r"力度|音量|velocity|volume|强度", part):
+        steps = phrasing.interval(part)
+        if steps is not None:
+            add("transpose", steps)
+        elif transpose and not re.search(r"力度|音量|velocity|volume|强度", part):
             sharp = -1 if re.search(r"降|下移|down", part) else 1
             digits = re.search(r"[+-]?\d+", part)
             intervals = re.search(r"([一二三四五六七八九十两])个?半音", part)
@@ -439,10 +529,13 @@ def _local_ops(text, scope, score, preferences):
             else:
                 add("transpose", sharp)
         elif re.search(r"八度|octave", part):
-            add("octaves", -1 if re.search(r"下方|向下|lower|below", part) else 1)
+            add("octaves", -1 if re.search(r"下方|向下|低(?:一(?:个)?)?八度|lower|below", part) else 1)
         if re.search(r"精简|简化|稀疏|稀|留白|简洁|简单|thin|simpl|sparse", part):
             add("thin", 2)
-        if re.search(r"短|跳音|断奏|staccato|short", part):
+        duration = intent.duration_delta(part)
+        if duration:
+            add(*duration)
+        elif re.search(r"短|跳音|断奏|staccato|short", part):
             add("shorten", 0.25)
         elif re.search(r"连贯|连奏|延长|拉长|legato|longer|extend", part):
             add("extend", 0.25)
@@ -453,6 +546,11 @@ def _local_ops(text, scope, score, preferences):
 
 _PROTOCOL = """
 You are a piano editor. Reply with ONE tool call per turn. At most five turns.
+For a simple request, propose first. On success finish. On error correct the proposal.
+时值缩短 means shorten with a POSITIVE value in beats. Do not thin or delete attacks.
+延长时值 means extend. 力度减 means dynamics with a NEGATIVE value. 力度加 means dynamics
+with a POSITIVE value. Never change onset positions unless asked. A single
+absolute onset may already be scoped by the host. Use the given start and end.
 Possible calls:
 {"tool":"inspect","start":0,"end":4,"hand":"all"}
 {"tool":"audit"}
@@ -475,6 +573,16 @@ jazz, minimal: {"kind":"regenerate","hand":"L","style":"classical","value":60}.
 At most two regenerate calls per proposal. A hand is R, L, R2, L2 or all.
 Honor explicit negative constraints. Any earlier comments are background only.
 If the current request conflicts with the preferences, follow the current request.
+Examples of operation units (use the player's numbers, not these examples):
+时值缩短半拍 / shorten by half a beat => {"tool":"propose","ops":[{"kind":"shorten","value":0.5}]}
+时值延长一拍 / extend by one beat => {"tool":"propose","ops":[{"kind":"extend","value":1}]}
+每三个起音删一个 / remove every third attack => {"tool":"propose","ops":[{"kind":"thin","value":3}]}
+减弱力度 / softer => {"tool":"propose","ops":[{"kind":"dynamics","value":-12}]}
+If the host supplies a numeric_constraint it must hold for your operation.
+For direction_constraint, use ONLY that operation. Respect its value or choose
+the magnitude with the specified sign. 全音 = two semitones. 半音 = one semitone.
+放轻 = decrease velocity. 缩短 = reduce duration, leave velocity unchanged.
+When result.changed is positive and matches the request, reply {"tool":"finish"}.
 """
 
 
@@ -636,7 +744,7 @@ def _diff(old, new, changed):
     return counts, summary
 
 
-def _apply(score, ops, scope, previous):
+def _apply(score, ops, scope, previous, protected=()):
     if not isinstance(ops, list) or not 1 <= len(ops) <= _MAX_ACTIONS:
         raise ValueError("一次最多可提出 8 个修改。")
     notes, settings = score["notes"], score["settings"]
@@ -671,10 +779,20 @@ def _apply(score, ops, scope, previous):
         raise ValueError("没有音符发生变化。请检查拍点、手部与修改方向。")
     if any(not _within(m[k], scope) for k in changed for m in (old, new) if k in m):
         raise ValueError("操作影响了选区之外的音符。")
+    if protected and any(_within(m[k], area) for k in changed for m in (old, new)
+                         if k in m for area in protected):
+        raise ValueError("操作影响了要求保留的手部或乐段。")
 
     def errors(items):
-        return Counter((i["t"], i["hand"], i["code"]) for i in items
-                       if i["code"] in ("invalid", "fingers", "overlap", "span"))
+        # Each onset has at most one width and key count per hand. Compare
+        # severity, so we can reduce an existing problem but never worsen it.
+        # A collision on a different pitch is a new problem even at the same beat.
+        result = Counter()
+        for issue in items:
+            if issue["code"] in ("invalid", "fingers", "overlap", "span"):
+                key = issue["t"], issue["hand"], issue["code"], issue.get("pitch")
+                result[key] += issue.get("width", issue.get("count", 1))
+        return result
 
     issues = audit(candidate, settings)
     if errors(issues) - errors(previous):
@@ -707,15 +825,11 @@ def revise(score, prompt, start, end, hand, config):
     scope = _narrow({}, start, end, hand)
     notes = score["notes"]
     settings = score["settings"]
-    selected = [n for n in notes if _within(n, scope)]
-    if not selected or not prompt.strip():
-        raise ValueError("请选取包含音符的范围并填写修改要求。")
-    issues = audit(notes, settings)
     config = config or {}
     remote = bool(config.get("url", "").strip())
     preferences = config.get("preferences", "").strip()[:1200]
     comments = _comments(score, scope)
-    trace = [f"检查选区 · {len(selected)} 个音符"]
+    trace = []
     tools = [] if remote else ["local"]
     if not remote:
         if re.search(r"上次|上条留言|上一条|同样的修改|same as (last|before)|last (comment|edit)", prompt, re.I):
@@ -723,6 +837,17 @@ def revise(score, prompt, start, end, hand, config):
                 raise ValueError("当前选区尚无可重用的历史留言。")
             prompt = comments[-1]
             trace.append("本地重用选区上一条留言")
+    narrow = intent.single_onset(prompt[:4000], scope)
+    if narrow != scope:
+        start, end, hand = scope = narrow
+        trace.append(f"仅限绝对拍点 {start:g} 起音")
+        comments = _comments(score, scope)
+    selected = [n for n in notes if _within(n, scope)]
+    if not selected or not prompt.strip():
+        raise ValueError("请选取包含音符的范围并填写修改要求。")
+    trace.insert(0, f"检查选区 · {len(selected)} 个音符")
+    issues = audit(notes, settings)
+    if not remote:
         ops = _local_ops(prompt[:4000], scope, score, preferences)
         result = _apply(score, ops, scope, issues)
     else:
@@ -734,6 +859,32 @@ def revise(score, prompt, start, end, hand, config):
         if config.get("share_comments") is True and comments:
             context["recent_comments"] = comments
             trace.append(f"附上 {len(comments)} 条选区留言")
+        parts = list(_edit_parts(prompt[:4000]))
+        protected = _protected_ranges(parts, score, scope)
+        requirement = intent.explicit_delta(parts)
+        if requirement:
+            context["numeric_constraint"] = {"kind": requirement.kind, "value": requirement.value}
+        direction = None if requirement else phrasing.direction(parts)
+        if direction:
+            context["direction_constraint"] = direction.hint()
+        uniform = hand != "all" and bool(re.search(
+            r"每个|所有|全部|逐音|整体|每一|每颗|\b(?:every|all|each)\b", prompt, re.I))
+        # Model proposals can narrow the selection but must honour explicit
+        # player, voice and bar instructions for a single scalar change.
+        constraint = requirement or direction
+        targets, voices = [(start, end)], ()
+        active = [p for p, negative in parts if not negative]
+        if constraint and len(active) == 1:
+            part, voices = _voices(active[0], score, hand)
+            targets = _op_targets(part, score.get("sections", []), scope)
+            if voices:
+                context["target_hands"] = list(voices)
+            if targets != [(start, end)]:
+                context["target_ranges"] = targets
+        expected = [n for n in selected if (not voices or n["hand"] in voices)
+                    and any(a <= n["t"] < b for a, b in targets)]
+        if constraint and not expected:
+            raise ValueError("指定的声部或小节在选区内没有起音。")
         messages = _messages(_PROTOCOL, context, prompt)
         result = None
         for turn in range(_MAX_TURNS):
@@ -755,10 +906,31 @@ def revise(score, prompt, start, end, hand, config):
                     feedback = {"count": len(local), "issues": local[:12]}
                     trace.append(f"复核选区 · {len(local)} 处提示")
                 elif tool == "propose":
+                    previous_result = result
                     result = None
-                    result = _apply(score, call.get("ops"), scope, issues)
+                    if constraint:
+                        constraint.check(call.get("ops"))
+                    proposed = _apply(score, call.get("ops"), scope, issues, protected=protected)
+                    if constraint:
+                        area = _narrow(call["ops"][0], *scope)
+                        affected = [n for n in selected if _within(n, area)]
+                        if (voices and any(n["hand"] not in voices for n in affected)) or any(
+                                not any(a <= n["t"] < b for a, b in targets) for n in affected):
+                            raise ValueError("请只修改指定的声部和乐段。")
+                        if uniform and len(affected) != len(expected):
+                            raise ValueError("请求涉及每个起音，请覆盖所选声部的整个选区。")
+                    result = proposed
                     feedback = result[2]
                     trace.append(f"验证提案 · {feedback['changed']} 个音符变更")
+                    proof = requirement
+                    if uniform and direction:
+                        proof = intent.Requirement(direction.kind, call["ops"][0]["value"])
+                    if proof and hand != "all" and proof.complete(expected, result[0]):
+                        trace.append("逐音核对数值通过，停止请求模型")
+                        break
+                    if previous_result and result[0] == previous_result[0]:
+                        trace.append("两次有效提案逐音相同，停止请求模型")
+                        break
                 else:
                     raise ValueError("请先用 propose 提交一组可执行的音符操作。")
             except ValueError as error:

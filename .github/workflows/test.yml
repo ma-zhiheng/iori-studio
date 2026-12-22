@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           for module in iori/static/*.js; do node --check "$module"; done
-          node --test tests/editor.mjs tests/drafts.mjs
+          node --test tests/editor.mjs tests/drafts.mjs tests/provider.mjs
       - name: Exercise the offline pipeline
         run: python -m pytest -q
       - name: Evaluate scoped edits

@@ -36,6 +36,7 @@ class Settings(BaseModel):
 
 
 class Provider(BaseModel):
+    local_model: bool = False
     preferences: str = Field(default="", max_length=1200)
     share_comments: bool = False
     url: str = Field(default="", max_length=500)

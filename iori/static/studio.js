@@ -111,7 +111,9 @@ async function api(path, body, method, raw = false) {
   const res = await fetch(path, options);
   if (!res.ok) {
     const problem = await res.json().catch(() => ({}));
-    throw new Error(problem.detail || '操作失败，请检查输入或本地服务。');
+    throw Object.assign(new Error(problem.detail || '操作失败，请检查输入或本地服务。'), {
+      status: res.status,
+    });
   }
   return raw ? res : res.json();
 }
@@ -865,14 +867,32 @@ function previewState() {
   $('decision').open = false;
   $('proposal').scrollIntoView({ block: 'nearest' });
 }
+async function requestPreview(message, mode, project, revision) {
+  const result = await api(project + '/preview', { base: revision, message, config: mode });
+  preview = { ...result, message, start: message.start };
+  previewState();
+}
 $('revise').onclick = () =>
   task('正在修改选区并复核手距', async () => {
     stop();
     const message = msg();
     if (changed) await save('修改前快照');
-    const result = await api(base() + '/preview', { base: doc.rev, message, config });
-    preview = { ...result, message, start: message.start };
-    previewState();
+    const project = base(), revision = doc.rev;
+    try {
+      await requestPreview(message, config, project, revision);
+    } catch (err) {
+      if (err.status !== 400 || (!config.url && !config.local_model)) throw err;
+      sheet(
+        '这次没有生成试听版',
+        '<p>' + esc(err.message) + '</p>' +
+          '<p class="muted">可关闭窗口修改要求，或只在这一次用本地规则重试。选区与版本不变，不会再次调用模型。</p>' +
+          '<button class="primary" id="retryRules">仅这次用本地规则</button>',
+      );
+      $('retryRules').onclick = () => {
+        $('sheet').close();
+        return task('用本地规则生成试听版', () => requestPreview(message, {}, project, revision));
+      };
+    }
   });
 function hear(a) {
   alt = a;
@@ -1007,9 +1027,11 @@ $('new').onclick = () => {
   stop();
   text(
     'explain',
-    config.url
-      ? '使用 ' + config.model + ' 规划改编。实际转谱与生成在本机完成。'
-      : '本地模式识别风格、难度与密度等关键词。也可在顶部接入自己的模型。',
+    config.local_model
+      ? '本机 AI 会根据改编想法规划乐段，留空时使用本地规则。'
+      : config.url
+        ? '改编想法会发给 ' + config.model + ' 进行规划。转谱与生成在本机完成。'
+        : '本地规则识别风格、难度和密度等关键词。可在顶部切换助手模式。',
   );
   updateSeparation();
   $('compose').showModal();
@@ -1184,10 +1206,53 @@ $('create').onsubmit = (e) => {
 };
 
 const prefKey = 'iori:arrangement-preferences';
+let localPrefs = '';
 try {
-  config.preferences = localStorage.getItem(prefKey) || '';
+  localPrefs = localStorage.getItem(prefKey) || '';
 } catch {}
+const hasLocalAI = () => capabilities.local_model === true;
+const activeMode = () => (config.local_model ? 'local' : config.url ? 'api' : 'rules');
+function providerStatus() {
+  const mode = activeMode();
+  const label = { local: '本机 AI', rules: '本地规则', api: '外部 API' }[mode];
+  $('model').innerHTML = icon('settings') + label;
+  $('model').classList.toggle('active', mode === 'local');
+  text(
+    'runtime',
+    [
+      mode === 'local' ? '本机 AI 已启用' : mode === 'api' ? '已选择外部 API' : '可离线使用',
+      capabilities.demucs ? '已安装六轨分离' : null,
+      capabilities.pitch ? '已安装 Basic Pitch' : null,
+      capabilities.blender ? 'Blender 可用' : null,
+    ].filter(Boolean).join('  ·  '),
+  );
+}
+function initProvider() {
+  show('localOption', hasLocalAI());
+  $('localOption').disabled = !hasLocalAI();
+  config = hasLocalAI()
+    ? { local_model: true, preferences: localPrefs, share_comments: false }
+    : { preferences: localPrefs };
+  providerStatus();
+}
+function configureFields() {
+  const mode = val('assistantMode');
+  const apiVisible = mode === 'api';
+  show('apiFields', apiVisible);
+  for (const id of ['url', 'llm', 'key']) $(id).disabled = !apiVisible;
+  show('rememberRow', !apiVisible);
+  $('remember').disabled = apiVisible;
+  show('shareRow', mode !== 'rules');
+  show('test', mode !== 'rules');
+  text('modeHelp', {
+    local: '模型在这台电脑上运行。改编要求、偏好和选区音符都留在本机，无须填写密钥。',
+    rules: '用关键词和固定规则改谱，不调用模型。可试试「左手轻一点」或「右手加八度」。',
+    api: '请求会发送给指定的 Chat Completions 服务，可能产生费用。这里填写的偏好会随请求发送，仅在本页生效。',
+  }[mode]);
+  show('apiNotice', apiVisible);
+}
 $('model').onclick = () => {
+  $('assistantMode').value = activeMode();
   $('url').value = config.url || '';
   $('llm').value = config.model || '';
   $('key').value = config.key || '';
@@ -1196,26 +1261,50 @@ $('model').onclick = () => {
   try {
     $('remember').checked = !!localStorage.getItem(prefKey);
   } catch {}
+  configureFields();
   $('provider').showModal();
 };
-$('url').oninput = () => ($('key').value = '');
+$('assistantMode').onchange = () => {
+  const external = val('assistantMode') === 'api';
+  const wasExternal = !$('apiFields').hidden;
+  // An external provider never inherits local instructions or consent to read comments.
+  if (external !== wasExternal) $('prefs').value = external ? '' : localPrefs;
+  for (const id of ['url', 'llm', 'key']) $(id).value = '';
+  $('share').checked = false;
+  configureFields();
+};
+$('url').oninput = () => {
+  $('key').value = '';
+  $('share').checked = false;
+  $('prefs').value = '';
+};
 function readConfig() {
+  const mode = val('assistantMode');
+  const share = $('share').checked;
+  if (mode === 'rules') return {};
+  if (mode === 'local' && hasLocalAI()) {
+    return { local_model: true, share_comments: share };
+  }
+  if (mode !== 'api') throw new Error('当前模式不可用，请重新选择工作模式。');
   const url = val('url').trim(),
     model = val('llm').trim(),
     key = val('key').trim();
-  if (url && !model) throw new Error('请填写模型名称。');
-  if (!url && (key || model)) throw new Error('请填写接口地址或切回本地模式。');
-  return url ? { url, model, key, share_comments: $('share').checked } : {};
+  if (!url) throw new Error('请填写外部 API 的接口地址。');
+  if (!model) throw new Error('请填写模型名称。');
+  return { url, model, key, share_comments: share };
 }
 function applyConfig(next) {
   config = { ...next, preferences: val('prefs').trim() };
-  try {
-    if ($('remember').checked) localStorage.setItem(prefKey, config.preferences);
-    else localStorage.removeItem(prefKey);
-  } catch {
-    toast('浏览器禁止存储，偏好只在本页生效。');
+  if (!config.url) {
+    localPrefs = config.preferences;
+    try {
+      if ($('remember').checked) localStorage.setItem(prefKey, localPrefs);
+      else localStorage.removeItem(prefKey);
+    } catch {
+      toast('浏览器禁止存储，偏好只在本页生效。');
+    }
   }
-  $('model').innerHTML = icon('settings') + (config.url ? '模型已配置' : '本地模式');
+  providerStatus();
   $('provider').close();
 }
 $('test').onclick = () =>
@@ -1231,7 +1320,6 @@ $('settings').onsubmit = (e) => {
     toast(error.message);
   }
 };
-$('offline').onclick = () => applyConfig({});
 $('provider').onclose = () => $('settings').reset();
 function exportReady() {
   if (changed) {
@@ -1322,26 +1410,14 @@ roll = new Roll($('roll'), {
 });
 task('正在打开乐谱', async () => {
   Object.assign(capabilities, await api('/api/capabilities'));
+  initProvider();
   if (capabilities.demucs) {
     $('autoOption').disabled = false;
     text('autoOption', '本机自动分离 · Demucs 六轨');
   }
   const items = await api('/api/projects');
   if (items.length) await openStored(await api('/api/projects/' + items[0].id));
-  else {
-    text(
-      'runtime',
-      [
-        '可离线使用',
-        capabilities.demucs ? '已安装六轨分离' : null,
-        capabilities.pitch ? '已安装 Basic Pitch' : null,
-        capabilities.blender ? 'Blender 可用' : null,
-      ]
-        .filter(Boolean)
-        .join('  ·  '),
-    );
-    show('welcome', true);
-  }
+  else show('welcome', true);
 });
 
 function pickMidi() {

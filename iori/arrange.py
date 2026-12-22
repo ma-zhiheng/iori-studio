@@ -830,8 +830,8 @@ def audit(notes: list[dict], settings: dict) -> list[dict]:
         active = {p: n for p, n in active.items() if n["t"] + n["d"] > t + 1e-7}
         attacks = defaultdict(list)
 
-        def warn(h, code, message, when=t):
-            issues.append({"hand": h, "code": code, "t": when, "message": message})
+        def warn(h, code, message, when=t, **detail):
+            issues.append({"hand": h, "code": code, "t": when, "message": message, **detail})
 
         for n in group:
             h, p = n["hand"], n["p"]
@@ -845,7 +845,7 @@ def audit(notes: list[dict], settings: dict) -> list[dict]:
                 warn(h, "invalid", "检查音域、时值、手部与力度。")
                 continue
             if p in active:
-                warn(h, "overlap", f"MIDI {p} 尚未松键就再次按下。")
+                warn(h, "overlap", f"MIDI {p} 尚未松键就再次按下。", pitch=p)
             active[p] = n
             attacks[h].append(p)
         held = defaultdict(list)
@@ -856,9 +856,9 @@ def audit(notes: list[dict], settings: dict) -> list[dict]:
             if sounding:
                 width = max(sounding) - min(sounding)
                 if len(sounding) > 5:
-                    warn(h, "fingers", f"单手同时按下 {len(sounding)} 个琴键。")
+                    warn(h, "fingers", f"单手同时按下 {len(sounding)} 个琴键。", count=len(sounding))
                 if width > span:
-                    warn(h, "span", f"持键跨度 {width} 个半音，超过设定的 {span}。")
+                    warn(h, "span", f"持键跨度 {width} 个半音，超过设定的 {span}。", width=width)
             center = (min(keys) + max(keys)) / 2
             if h in previous:
                 before, old_center = previous[h]

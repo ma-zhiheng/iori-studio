@@ -19,7 +19,7 @@
       <button id="new" data-ico="plus">新建改编</button>
       <span class="grow"></span>
       <button id="jobs" hidden aria-live="polite">导出任务</button>
-      <button id="model" data-ico="settings">本地模式</button>
+      <button id="model" data-ico="settings">本地规则</button>
       <button class="primary" id="export" hidden data-ico="download">导出作品</button>
     </header>
     <section id="welcome" hidden>
@@ -365,22 +365,28 @@
           <h2>改编助手设置</h2>
           <button type="button" class="close" data-ico="close" title="关闭"></button>
         </div>
-        <p>
-          留空使用本地规则。连接兼容 Chat Completions
-          的模型后，改编想法和修改指令会发给你指定的服务，可能产生费用。
-        </p>
-        <label
-          >API Base URL<input id="url" type="url" maxlength="500" placeholder="https://…/v1"
-        /></label>
-        <label>模型名称<input id="llm" maxlength="150" placeholder="填写服务商提供的模型 ID" /></label>
-        <label
-          >API Key<input
-            id="key"
-            type="password"
-            maxlength="2048"
-            autocomplete="off"
-            placeholder="仅保留在当前页面"
-        /></label>
+        <label id="modeRow">
+          工作模式
+          <select id="assistantMode" aria-describedby="modeHelp">
+            <option id="localOption" value="local" hidden disabled>本机 AI</option>
+            <option value="rules" selected>本地规则</option>
+            <option value="api">外部 API</option>
+          </select>
+        </label>
+        <p id="modeHelp" aria-live="polite"></p>
+        <div id="apiFields" hidden>
+          <label>API Base URL<input id="url" type="url" maxlength="500" placeholder="https://…/v1" /></label>
+          <label>模型名称<input id="llm" maxlength="150" placeholder="填写服务商提供的模型 ID" /></label>
+          <label>API Key
+            <input
+              id="key"
+              type="password"
+              maxlength="2048"
+              autocomplete="off"
+              placeholder="仅保留在当前页面"
+            />
+          </label>
+        </div>
         <label
           >个人改编偏好（可选）<textarea
             rows="2"
@@ -389,17 +395,17 @@
             placeholder="例如，主歌轻柔，副歌用八度…"
           ></textarea>
         </label>
-        <label class="check"><input type="checkbox" id="remember" />仅在本机浏览器保存以上偏好</label>
-        <label class="check"
+        <label class="check" id="rememberRow"><input type="checkbox" id="remember" />仅在本机浏览器保存以上偏好</label>
+        <label class="check" id="shareRow"
           ><input type="checkbox" id="share" />校订时将选区最近三条相关留言发给模型</label
         >
-        <small class="muted"
-          >测试连接会发送一次简短请求。模型可以读取偏好、参数、参考特征和选区音符。不会上传原始录音和完整参考谱。请只使用可信服务，切换服务时需重新填写密钥。</small
+        <small class="muted" id="apiNotice"
+          >测试连接会发送一次简短请求。实际改编时，模型可以读取指令、偏好、参数、参考特征和选区音符。不会上传原始录音和完整参考谱。请只使用可信服务，切换服务时需重新填写密钥。</small
         >
         <div class="row foot">
-          <button type="button" id="offline">本地模式</button
-          ><button type="button" class="border" id="test">测试连接</button><span class="grow"></span
-          ><button class="primary">应用设置</button>
+          <button type="button" class="border" id="test">测试连接</button>
+          <span class="grow"></span>
+          <button class="primary">应用设置</button>
         </div>
       </form>
     </dialog>
