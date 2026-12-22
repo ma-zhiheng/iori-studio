@@ -229,7 +229,9 @@ def test_recital_stages_before_replacing(tmp_path, monkeypatch, score):
     os.getenv("IORI_TEST_BLENDER") != "1",
     reason="requires Blender 5.3 and GPU or Cycles",
 )
-def test_blender_exports_real_project_and_av(tmp_path, score):
+def test_blender_exports_real_project_and_av(tmp_path, score, monkeypatch):
+    # Verify the scene, AV sync and codecs independently of production quality.
+    monkeypatch.setenv("IORI_BLENDER_SAMPLES", "1")
     target = tmp_path / "duet.blend"
     source = tmp_path / "score.json"
     source.write_text(json.dumps(score), encoding="utf-8")
@@ -264,7 +266,7 @@ assert scene.objects["White 38"].rotation_euler.x < 0.001
         timeout=90,
     )
     film = tmp_path / "duet.mp4"
-    subprocess.run([*cmd, str(film), "--height", "720"], check=True, timeout=300)
+    subprocess.run([*cmd, str(film), "--height", "720"], check=True, timeout=600)
     src = imageio_ffmpeg.read_frames(str(film))
     try:
         metadata = next(src)

@@ -53,7 +53,7 @@ The browser opens at [127.0.0.1:8787](http://127.0.0.1:8787) by default. Arrange
 1. **Import** a recording or MIDI file. To work on an existing piano arrangement, open its MIDI under **我的乐谱**. Supply aligned stems or install the [optional local models](docs/stems.md) to study individual instruments.
 2. **Arrange** for two or four hands. Set difficulty, reach and texture density. Add a MIDI or MusicXML reference, or [pair a song with its piano arrangement](docs/pairs.md).
 3. **Audition** a change. Select the chorus and ask for a quieter left hand. Switch between A and B, jump to the changed notes in the piano roll, and select a note on the engraved page. Accepting the proposal creates a revision.
-4. **Publish** scores and individual parts as PDF or MusicXML, plus MIDI and MP3. Export a 1080p piano roll, a Blender performance or an editable `.blend` scene.
+4. **Publish** scores and individual parts as PDF or MusicXML, plus MIDI and MP3. Preview a few bars or export the full piece as a 1080p piano roll, a Blender performance or an editable `.blend` scene.
 
 <details>
 <summary><strong>Try a four-bar edit without a recording or API key</strong></summary>

@@ -25,6 +25,35 @@ COLORS = {"R": "#70e3cd", "L": "#ffc388", "R2": "#93b5ff", "L2": "#ed95af"}
 TRACK = {"R": "Right", "L": "Left", "R2": "Secondo Right", "L2": "Secondo Left"}
 
 
+def excerpt(score: dict, first: int, last: int) -> dict:
+    """Render-only projection. Bar numbers are one-based and inclusive.
+
+    Re-attack keys held across the cut. Pedal resonance from earlier bars is
+    intentionally omitted so the excerpt can be played in isolation.
+    """
+    if not 1 <= first <= last <= 816:
+        raise ValueError("请按照先后顺序选择有效小节。")
+    left, right = (first - 1) * 4, last * 4
+    if not score["notes"] or last > math.ceil(
+        max(n["t"] + n["d"] for n in score["notes"]) / 4
+    ):
+        raise ValueError("选段超出钢琴谱的末小节。")
+    notes = []
+    for note in score["notes"]:
+        start = max(left, note["t"])
+        end = min(right, note["t"] + note["d"])
+        if start < end:
+            notes.append({**note, "t": start - left, "d": end - start})
+    if not notes:
+        raise ValueError("选段没有钢琴音符，请选择其他小节。")
+    return {
+        "title": score.get("title", ""),
+        "bpm": score["bpm"],
+        "settings": score["settings"],
+        "notes": notes,
+    }
+
+
 def _events(score):
     """Resolve an overlapping retrigger of the same key inside one part."""
     result = []

@@ -53,7 +53,7 @@ sh start.sh
 1. **导入**　上传 MP3、FLAC、WAV 或 MIDI。已有钢琴 MIDI 可从「我的乐谱」直接打开校订。对照人声或乐器时，可上传同步分轨或安装[本地分离模型](docs/stems.md)。
 2. **编配**　选择独奏或四手联弹，设置难度、单手跨度与织体密度。可用 MIDI、MusicXML 作参考，也可以把同一首歌的原曲和改编谱[配成一组](docs/pairs.md)。
 3. **试听**　圈选副歌，输入「左手轻一点，右手不变」。切换 A / B，对照卷帘里标出的改动，点击五线谱定位到具体的音。采纳后写入新版本。
-4. **出版**　导出 PDF、演奏者分谱、MusicXML、MIDI 或 MP3。可选 1080p 落音视频、Blender 演奏视频和可继续编辑的 `.blend` 工程。
+4. **出版**　导出 PDF、演奏者分谱、MusicXML、MIDI 或 MP3。可先[选几小节试渲染](docs/render.md#先试听和试渲染几个小节)，再输出 1080p 落音视频、Blender 演奏视频和可继续编辑的 `.blend` 工程。
 
 <details>
 <summary><strong>没有录音或 API 密钥？用四小节看一次改谱过程</strong></summary>

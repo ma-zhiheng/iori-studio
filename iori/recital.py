@@ -36,6 +36,13 @@ def main(argv=None):
     parser.add_argument(
         "-o", "--output", required=True, type=Path, help="Output .blend or .mp4"
     )
+    parser.add_argument(
+        "--bars",
+        metavar=("FIRST", "LAST"),
+        nargs=2,
+        type=int,
+        help="Render only these bars (one-based, inclusive); example: --bars 25 32",
+    )
     parser.add_argument("--height", type=int, choices=(720, 1080), default=1080)
     parser.add_argument(
         "--roll",
@@ -56,6 +63,8 @@ def main(argv=None):
         parser.error("输出文件已存在。如需覆盖，请加 --force。")
     try:
         score = load_score(args.snapshot)
+        if args.bars:
+            score = render.excerpt(score, *args.bars)
         export = render.blend if ext == ".blend" else render.blender_video
         if args.roll:
             export = render.video

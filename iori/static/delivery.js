@@ -86,6 +86,12 @@ export function delivery({ $, api, sheet, task, esc, icon, current, ready, capab
       '</small></span>' +
       icon('download') +
       '</button>';
+    const bars = [Number($('first').value), Number($('last').value)];
+    const excerpt =
+      '<label class="row check"><input type="checkbox" id="excerpt" />仅导出第 ' +
+      bars.join('–') +
+      ' 小节的演奏</label>' +
+      '<small class="muted">适用于 MP3、视频和 Blender 工程。包含所有声部，乐谱与作品包始终按整曲导出。</small>';
     let html =
       row('zip', '作品包 · ZIP', '钢琴谱、原曲估计谱、分谱（如有）、MIDI、MusicXML 与 MP3') +
       cat('钢琴改编') +
@@ -123,7 +129,7 @@ export function delivery({ $, api, sheet, task, esc, icon, current, ready, capab
     html +=
       cat('跨设备继续编辑') +
       row('json', '工程快照 · JSON', '含参考名称、留言与音符，不含音频、密钥或历史版本');
-    sheet('导出 · v' + rev, html);
+    sheet('导出 · v' + rev, excerpt + html);
     for (const b of $('body').querySelectorAll('[data-fmt]'))
       b.onclick = () =>
         task('准备导出', async () => {
@@ -131,7 +137,9 @@ export function delivery({ $, api, sheet, task, esc, icon, current, ready, capab
             height = +b.dataset.height;
           const base = '/api/projects/' + id;
           if (['mp3', 'mp4', 'blend', 'blender', 'zip'].includes(kind)) {
-            const job = await api(base + '/jobs', { rev, kind, height });
+            const options = { rev, kind, height };
+            if (kind !== 'zip' && $('excerpt').checked) options.bars = bars;
+            const job = await api(base + '/jobs', options);
             jobs.unshift(job);
             openQueue();
             return;

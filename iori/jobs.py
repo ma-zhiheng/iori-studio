@@ -11,15 +11,19 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from . import delivery, store
+
+from . import delivery, render, store
+
+Bar = Annotated[int, Field(ge=1, le=816, strict=True)]
 
 
 class JobRequest(BaseModel):
     rev: int = Field(ge=1)
+    bars: tuple[Bar, Bar] | None = None
     height: Literal[720, 1080] = 720
     kind: Literal["mp3", "mp4", "zip", "blend", "blender"]
 
@@ -82,6 +86,7 @@ def _stop(job):
                     subprocess.run(
                         ["taskkill.exe", "/PID", str(proc.pid), "/T", "/F"],
                         capture_output=True,
+                        check=False,
                         creationflags=subprocess.CREATE_NO_WINDOW,
                         timeout=10,
                     )
@@ -152,7 +157,7 @@ def _worker(jid, score):
                         else "导出中断，请检查磁盘空间、依赖与输入长度。"
                     )
                 job.update(state="ready", size=dest.stat().st_size)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the queue must always expose a terminal state
             with _lock:
                 if jid in _jobs:
                     _jobs[jid].update(state="failed", error=str(exc)[:300])
@@ -173,6 +178,13 @@ def _worker(jid, score):
 def submit(pid, data):
     score = store.read(pid, data.rev)["score"]
     name, mime = delivery.filename(data.kind, data.rev, data.height)
+    if data.bars:
+        if data.kind == "zip":
+            raise ValueError("作品包始终包含整份乐谱。请单独导出选段。")
+        first, last = data.bars
+        score = render.excerpt(score, first, last)
+        path = Path(name)
+        name = f"{path.stem}-bars-{first}-{last}{path.suffix}"
     with _lock:
         if (
             len(_jobs) >= 12
