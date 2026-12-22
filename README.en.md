@@ -46,7 +46,13 @@ cd iori-studio
 sh start.sh
 ```
 
-The browser opens at [127.0.0.1:8787](http://127.0.0.1:8787) by default. Arrangement, editing and export work offline. To enable the agent, open **本地模式**, enter a Chat Completions-compatible endpoint, model ID and key. Provider charges may apply.
+The browser opens at [127.0.0.1:8787](http://127.0.0.1:8787). You can arrange, edit and export offline. The interface is in Chinese. Click **本地规则** in the toolbar to choose a mode.
+
+| Mode | Getting started |
+| --- | --- |
+| Local rules · 本地规则 | Try “left hand velocity −12” in bar two. No model needed. |
+| Local model · 本机 AI | [Install llama.cpp and a GGUF model](docs/local-ai.md), then run `start-local-ai.bat` or `sh start.sh --local-ai`. |
+| Your provider · 外部 API | Enter a Chat Completions endpoint, model ID and key. Provider charges may apply. |
 
 ## Revise eight bars
 
@@ -65,6 +71,12 @@ Select the left hand in bar two. The editor rejects an attempt to alter the righ
 A local script supplies the model replies. The editor does the actual score inspection, validation and revision. [Testing a live provider](docs/agent.md#用自己的模型做小规模验证)
 
 </details>
+
+### What changed when I asked for a softer left hand?
+
+Bars 25–32 of the working score contain 103 left-hand attacks and 76 right-hand attacks. In one run, the local model chose a velocity change of −10. When I specified −12, each of those 103 notes dropped by exactly 12. Both previews left every other note and the original revision untouched.
+
+[Follow the edit through the code](docs/first-edit.md) · [Rules vs. a local model](docs/model-evaluation.md) · [Session notes](docs/verification.md)
 
 ## What a reference changes
 
@@ -88,7 +100,7 @@ python -m pip install pytest
 python -m pytest -q
 python -m iori.agent_eval
 python -m iori.evaluate
-node --test tests/editor.mjs tests/drafts.mjs
+node --test tests/editor.mjs tests/drafts.mjs tests/provider.mjs
 ```
 
 **Scope and privacy** · Fixed tempo, 4/4 and a sixteenth-note grid. Dense mixes and rubato require review. Scans need optical music recognition before import. Back up `local/` before updating. Optional model calls can include instructions, preferences, summaries and notes within the selection. Sharing previous comments is opt-in. Recordings and full reference scores stay local. Only use material you have permission to process and share.

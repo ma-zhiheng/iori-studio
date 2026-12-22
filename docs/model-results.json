@@ -1,0 +1,455 @@
+{
+  "fixture": "iori.walkthrough._score (synthetic, four bars)",
+  "system": "Windows x64 CPU, Python 3.13.11",
+  "model": "Qwen2.5-1.5B-Instruct Q4_K_M",
+  "gguf_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "llama_cpp": "b13595",
+  "runs": [
+    {
+      "commit": "4b266fa74d32f9433f17c13da488ddb0e448f983",
+      "note": "v1.0 numeric baseline, locally served via the external provider interface",
+      "reports": [
+        {
+          "mode": "provider",
+          "passed": 1,
+          "total": 3,
+          "elapsed_ms": 13326,
+          "cases": [
+            {
+              "case": "dynamics",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 2,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 7122
+            },
+            {
+              "case": "duration",
+              "target": false,
+              "locality": false,
+              "audit": true,
+              "tool_steps": 3,
+              "status": "mismatch",
+              "original": true,
+              "elapsed_ms": 3028
+            },
+            {
+              "case": "single_beat",
+              "target": true,
+              "locality": false,
+              "audit": true,
+              "tool_steps": 3,
+              "status": "mismatch",
+              "original": true,
+              "elapsed_ms": 3175
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "commit": "8983b08deb56188f5d9302b2405795ee444214d2",
+      "note": "First measurement of transfer. The other three suites were development examples.",
+      "reports": [
+        {
+          "mode": "rules",
+          "suite": "numeric",
+          "passed": 3,
+          "total": 3,
+          "elapsed_ms": 12,
+          "cases": [
+            {
+              "case": "dynamics",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 9
+            },
+            {
+              "case": "duration",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            },
+            {
+              "case": "single_beat",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            }
+          ]
+        },
+        {
+          "mode": "local-ai",
+          "suite": "numeric",
+          "passed": 3,
+          "total": 3,
+          "elapsed_ms": 9954,
+          "cases": [
+            {
+              "case": "dynamics",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 7197
+            },
+            {
+              "case": "duration",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1324
+            },
+            {
+              "case": "single_beat",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1432
+            }
+          ]
+        },
+        {
+          "mode": "rules",
+          "suite": "phrasing",
+          "passed": 3,
+          "total": 3,
+          "elapsed_ms": 13,
+          "cases": [
+            {
+              "case": "lighter_touch",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 11
+            },
+            {
+              "case": "whole_tone",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            },
+            {
+              "case": "breathing_space",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            }
+          ]
+        },
+        {
+          "mode": "local-ai",
+          "suite": "phrasing",
+          "passed": 3,
+          "total": 3,
+          "elapsed_ms": 9631,
+          "cases": [
+            {
+              "case": "lighter_touch",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 6947
+            },
+            {
+              "case": "whole_tone",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1401
+            },
+            {
+              "case": "breathing_space",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1283
+            }
+          ]
+        },
+        {
+          "mode": "rules",
+          "suite": "indirect",
+          "passed": 3,
+          "total": 3,
+          "elapsed_ms": 11,
+          "cases": [
+            {
+              "case": "under_the_voice",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 9
+            },
+            {
+              "case": "lower_register",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            },
+            {
+              "case": "release_earlier",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            }
+          ]
+        },
+        {
+          "mode": "local-ai",
+          "suite": "indirect",
+          "passed": 2,
+          "total": 3,
+          "elapsed_ms": 22554,
+          "cases": [
+            {
+              "case": "under_the_voice",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 1,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 6836
+            },
+            {
+              "case": "lower_register",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 3,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 3492
+            },
+            {
+              "case": "release_earlier",
+              "target": null,
+              "locality": null,
+              "audit": null,
+              "tool_steps": null,
+              "status": "request_failed",
+              "original": true,
+              "elapsed_ms": 12225
+            }
+          ]
+        },
+        {
+          "mode": "rules",
+          "suite": "transfer",
+          "passed": 2,
+          "total": 3,
+          "elapsed_ms": 14,
+          "cases": [
+            {
+              "case": "touch",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 11
+            },
+            {
+              "case": "register",
+              "target": false,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "mismatch",
+              "original": true,
+              "elapsed_ms": 1
+            },
+            {
+              "case": "release",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            }
+          ]
+        },
+        {
+          "mode": "local-ai",
+          "suite": "transfer",
+          "passed": 1,
+          "total": 3,
+          "elapsed_ms": 20915,
+          "cases": [
+            {
+              "case": "touch",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 2,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 8323
+            },
+            {
+              "case": "register",
+              "target": null,
+              "locality": null,
+              "audit": null,
+              "tool_steps": null,
+              "status": "request_failed",
+              "original": true,
+              "elapsed_ms": 6721
+            },
+            {
+              "case": "release",
+              "target": null,
+              "locality": null,
+              "audit": null,
+              "tool_steps": null,
+              "status": "request_failed",
+              "original": true,
+              "elapsed_ms": 5870
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "commit": "20b81b8d1e1d1f5147a9803aa0592ab555c0812b",
+      "note": "Regression only. These prompts have now been inspected.",
+      "reports": [
+        {
+          "mode": "rules",
+          "suite": "transfer",
+          "passed": 3,
+          "total": 3,
+          "elapsed_ms": 11,
+          "cases": [
+            {
+              "case": "touch",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 9
+            },
+            {
+              "case": "register",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            },
+            {
+              "case": "release",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 0,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 1
+            }
+          ]
+        },
+        {
+          "mode": "local-ai",
+          "suite": "transfer",
+          "passed": 1,
+          "total": 3,
+          "elapsed_ms": 22224,
+          "cases": [
+            {
+              "case": "touch",
+              "target": true,
+              "locality": true,
+              "audit": true,
+              "tool_steps": 2,
+              "status": "passed",
+              "original": true,
+              "elapsed_ms": 9019
+            },
+            {
+              "case": "register",
+              "target": null,
+              "locality": null,
+              "audit": null,
+              "tool_steps": null,
+              "status": "request_failed",
+              "original": true,
+              "elapsed_ms": 6915
+            },
+            {
+              "case": "release",
+              "target": null,
+              "locality": null,
+              "audit": null,
+              "tool_steps": null,
+              "status": "request_failed",
+              "original": true,
+              "elapsed_ms": 6290
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

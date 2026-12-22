@@ -22,6 +22,10 @@ sh start.sh
 
 脚本会尝试已有的 `.venv/bin/python`，其次寻找兼容的 `python3.13`、`python3.12` 或 `python3.11`。如果系统提示缺少 `venv` 或 `ensurepip`，请先安装与所选 Python 版本配套的虚拟环境组件。
 
+## 可选的本机 AI
+
+普通启动只需要上面的 Python 环境。若要让本机语言模型参与规划和改谱，请先[放置运行库和 GGUF 权重](local-ai.md)。Windows 可双击 `start-local-ai.bat`，其他平台运行 `sh start.sh --local-ai`。这一步与用于音频分离的 Demucs 各自独立。
+
 ## 启动选项
 
 | 目标 | Windows PowerShell | macOS / Linux |

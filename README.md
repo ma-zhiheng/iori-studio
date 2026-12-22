@@ -46,7 +46,13 @@ cd iori-studio
 sh start.sh
 ```
 
-浏览器默认打开 [127.0.0.1:8787](http://127.0.0.1:8787)。离线模式可以完成编配、校订和导出。要使用模型，在「本地模式」填写兼容 Chat Completions 的地址、模型名和密钥。远程调用可能计费。
+浏览器默认打开 [127.0.0.1:8787](http://127.0.0.1:8787)。普通启动就能编配、校订和导出。点页面上方的「本地规则」可以切换工作模式。
+
+| 想怎么改 | 如何开始 |
+| --- | --- |
+| 已经想好改哪几个音 | 用本地规则试试「第 2 小节左手力度减 12」 |
+| 想让模型在电脑上运行 | [安装 llama.cpp 和本机模型](docs/local-ai.md)，再用 `start-local-ai.bat` 或 `sh start.sh --local-ai` 启动 |
+| 已有 API | 选择「外部 API」，填写 Chat Completions 地址、模型名和密钥。服务商可能收费 |
 
 ## 校订八小节
 
@@ -65,6 +71,12 @@ sh start.sh
 模型回复来自本机脚本。查谱、拒绝越界和生成候选使用编辑器的同一套代码。[如何测试自己的模型](docs/agent.md#用自己的模型做小规模验证)
 
 </details>
+
+### 「轻一点」到底改了什么
+
+同一份校订稿，第 25–32 小节有 103 个左手音、76 个右手音。让本机模型决定「轻一点」的幅度，这次它选了 −10。明确写「力度减 12」，结果就是 −12。两次都只动了左手力度，原稿保持不变。
+
+[跟着这八小节读源码](docs/first-edit.md) · [对照实验与失败案例](docs/model-evaluation.md) · [《かわいくない》校订记录](docs/verification.md)
 
 ## 改编经验如何影响下一首曲子
 
@@ -91,7 +103,7 @@ python -m pip install pytest
 python -m pytest -q
 python -m iori.agent_eval
 python -m iori.evaluate
-node --test tests/editor.mjs tests/drafts.mjs
+node --test tests/editor.mjs tests/drafts.mjs tests/provider.mjs
 ```
 
 </details>
