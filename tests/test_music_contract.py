@@ -192,3 +192,9 @@ def test_doubling_is_distinct_from_moving_the_melody():
     take = agent.revise(_score(), "右手加低八度", 0, 4, "R", {})
     assert take["diff"]["added"] == 4
     assert take["diff"]["modified"] == 0
+
+
+@pytest.mark.parametrize("qualifier", ["轻重和节奏留着", "沿用原来的轻重", "注意轻重变化"])
+def test_noun_referring_to_dynamics_does_not_soften_the_melody(qualifier):
+    take = agent.revise(_score(), "移高一个八度，" + qualifier, 0, 4, "R", {})
+    assert take["diff"]["pitch"] == 4 and take["diff"]["velocity"] == 0

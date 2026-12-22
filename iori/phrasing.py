@@ -48,13 +48,13 @@ def normalize(text):
     # An explicit request for doubling takes precedence over a register word.
     if not re.search(r"叠|加|补|同时|双音|doubl|add", text, re.I):
         text = re.sub(
-            r"(?:降低?|下移|下行|低)\s*(?:一(?:个)?)?八度|\b(?:down (?:an? )?octave|an octave lower)\b",
+            r"(?:降低?|下移|下行|移低|低)\s*(?:一(?:个)?)?八度|\b(?:down (?:an? )?octave|an octave lower)\b",
             "下移12个半音",
             text,
             flags=re.I,
         )
         text = re.sub(
-            r"(?:升高?|提高|上移|上行|高)\s*(?:一(?:个)?)?八度|\b(?:up (?:an? )?octave|an octave higher)\b",
+            r"(?:升高?|提高|上移|上行|移高|高)\s*(?:一(?:个)?)?八度|\b(?:up (?:an? )?octave|an octave higher)\b",
             "上移12个半音",
             text,
             flags=re.I,

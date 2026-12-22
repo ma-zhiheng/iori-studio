@@ -379,7 +379,7 @@ def _edit_parts(text):
         part = re.sub(r"(?:别|不要|不能|不想)太(?:大声|响|重|强)|not too loud", "轻一点", part)
         part = re.sub(r"(?:别|不要|不能|不想)太(?:密|复杂)|not too dense", "稀疏", part)
         yield part, bool(re.search(
-            rf"{_NEG}|保持|不变|不改|不动|保留|照旧|勿动|不碰|勿改|unchanged|untouched|keep\b|preserve",
+            rf"{_NEG}|保持|不变|不改|不动|保留|照旧|留着|维持原|沿用原|勿动|不碰|勿改|unchanged|untouched|keep\b|preserve",
             part,
         ))
 
@@ -507,7 +507,7 @@ def _local_ops(text, scope, score, preferences):
             add("dynamics", delta)
         elif intensity:
             add("dynamics", int(intensity[1]))
-        elif re.search(r"轻|柔|弱|小声|安静|减小|降低力度|降低音量|quiet|soft|gentl", part):
+        elif re.search(r"轻(?!重)|柔|弱|小声|安静|减小|降低力度|降低音量|quiet|soft|gentl", part):
             add("dynamics", -12)
         elif re.search(r"响|强调|加重|重一|强|力度大|突出|饱满|有力|loud|strong|accent", part):
             add("dynamics", 12)
