@@ -55,6 +55,17 @@ The browser opens at [127.0.0.1:8787](http://127.0.0.1:8787) by default. Arrange
 3. **Audition** a change. Select the chorus and ask for a quieter left hand. Switch between A and B, jump to the changed notes in the piano roll, and select a note on the engraved page. Accepting the proposal creates a revision.
 4. **Publish** scores and individual parts as PDF or MusicXML, plus MIDI and MP3. Export a 1080p piano roll, a Blender performance or an editable `.blend` scene.
 
+<details>
+<summary><strong>Try a four-bar edit without a recording or API key</strong></summary>
+
+After the first launch, run `.venv\Scripts\python.exe -m iori.walkthrough` on Windows or `.venv/bin/python -m iori.walkthrough` on macOS and Linux.
+
+Select the left hand in bar two. The editor rejects an attempt to alter the right hand and another to extend the passage. The corrected proposal softens four notes and shortens each by a quarter of a beat. Add `--json` to inspect each request and result.
+
+A local script supplies the model replies. The editor does the actual score inspection, validation and revision. [Testing a live provider](docs/agent.md#用自己的模型做小规模验证)
+
+</details>
+
 ## What a reference changes
 
 A verse and a chorus can both use broken chords with very different rhythms. Iori stores short onset patterns by section, along with octave doubling, phrase fills and bass motion. When scoring a new chorus, the arranger retrieves a pattern and voices it using the **new song’s harmony**.

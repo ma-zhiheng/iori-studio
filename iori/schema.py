@@ -1,7 +1,8 @@
 """Storage and API contracts. Provider credentials never enter a Score."""
 
 from typing import Annotated, Literal
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Hand = Literal["L", "R", "L2", "R2"]
 Style = Literal["lyrical", "classical", "anime", "jazz", "minimal"]
@@ -122,13 +123,16 @@ class SourceNote(BaseModel):
     confidence: float | None = Field(default=None, ge=0, le=1)
 
 
+_TRACK_NOTE_LIMIT = 50_000
+
+
 class Track(BaseModel):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,60}$")
     name: str = Field(max_length=160)
     program: int = Field(default=0, ge=0, le=127)
     percussion: bool = False
     confidence: float = Field(default=1, ge=0, le=1)
-    notes: list[SourceNote] = Field(max_length=50000)
+    notes: list[SourceNote] = Field(max_length=_TRACK_NOTE_LIMIT)
 
 
 class Chord(BaseModel):
@@ -229,3 +233,25 @@ class Snapshot(Credits):
     melody: list[SourceNote] = Field(default_factory=list, max_length=30000)
     chords: list[Chord] = Field(default_factory=list, max_length=4000)
     tracks: list[Track] = Field(default_factory=list, max_length=64)
+
+    @field_validator("tracks")
+    @classmethod
+    def exportable_tracks(cls, tracks: list[Track]) -> list[Track]:
+        if len({t.id for t in tracks}) != len(tracks):
+            raise ValueError("原曲音轨编号不能重复。")
+        # Six native stems may each contain up to 50,000 events. The stricter
+        # MIDI transcription budget does not apply to multi-stem projects.
+        if sum(len(t.notes) for t in tracks) > 6 * _TRACK_NOTE_LIMIT:
+            raise ValueError("原曲音轨合计最多支持 30 万个音符。")
+        # Match MusicXML's drums convention if a snapshot omits the flag.
+        tracks = [
+            t.model_copy(update={"percussion": True})
+            if t.id == "drums" and "percussion" not in t.model_fields_set
+            else t
+            for t in tracks
+        ]
+        sounding = [t for t in tracks if t.notes]
+        if sum(not t.percussion for t in sounding) > 15:
+            raise ValueError("单个 GM 文件最多支持 15 个独立的非打击乐声部。")
+        # ZIP export includes a source score only if it has actual events.
+        return tracks if sounding else []

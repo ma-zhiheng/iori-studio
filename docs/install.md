@@ -30,7 +30,7 @@ sh start.sh
 | 使用 8790 端口，自己打开浏览器 | `.\start.bat --no-browser --port 8790` | `sh start.sh --no-browser --port 8790` |
 | 查看应用的命令行参数 | `.\start.bat --help` | `sh start.sh --help` |
 
-服务只监听本机。以终端显示的网址为准，默认使用 `http://127.0.0.1:8787`。按 Ctrl+C 停止服务。首次试用可以使用内置示例，无需 API Key。
+服务只监听本机。以终端显示的网址为准，默认使用 `http://127.0.0.1:8787`。按 Ctrl+C 停止服务。首次试用可以导入自己的音频或 MIDI，无需 API Key。如果没有素材，Windows 可以运行 `.venv\Scripts\python.exe -m iori.walkthrough`，macOS 与 Linux 可以运行 `.venv/bin/python -m iori.walkthrough`，在终端观察一次四小节改谱回放。
 
 ## 依赖更新与排错
 
