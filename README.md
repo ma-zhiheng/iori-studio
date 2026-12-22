@@ -1,8 +1,20 @@
-# Iori Studio · 钢琴改编工作室
+# Iori Studio｜面向钢琴改编的人机协同 AI Agent 系统
 
-A local piano arranger with a hands-on editor, scoped AI revisions and printable scores for two or four hands.
+**Local-first piano arrangement · Human-in-the-loop editing · Score & performance rendering**
 
-把一段录音改成钢琴谱，单独听左手，框出不满意的四小节，再试一次。Iori 把试听、校订、版本比较和出版放在同一条时间轴上。下载后可在本机完成整个流程，无需模型账号。界面为简体中文。
+把一段录音改成可弹的钢琴谱。你可以单听左手，圈出不满意的四小节，让助手尝试新的伴奏，比较前后两版，再决定是否写入乐谱。作品留在自己的电脑上，模型由你选择。
+
+## 从一首改编曲开始
+
+**《かわいくない》 · Kawaikunai**　原曲 『ユイカ』　钢琴改编 iori
+
+[![点击观看 iori 在 B 站发布的《かわいくない》钢琴改编](https://iori-piano.expert-hen-2833.chatgpt.site/assets/performance.webp)](https://www.bilibili.com/video/BV15bmUzeEms/)
+
+**[在 B 站观看演奏视频](https://www.bilibili.com/video/BV15bmUzeEms/)　·　[在线翻阅钢琴谱](https://iori-piano.expert-hen-2833.chatgpt.site/)　·　[下载五页总谱 PDF](https://iori-piano.expert-hen-2833.chatgpt.site/Kawaikunai_iori.pdf)**
+
+这首作品是 Iori Studio 的起点。改编时，我反复试听副歌的八度与低音，在卷帘上标出需要调整的位置，再逐段检查单手跨度、力度和踏板。视频使用 Blender 模拟演奏，音频来自校订后的改编谱。这里展示的是当时人机协作、反复打磨的成品。下面的原创示例可以用仓库里的代码重新生成。
+
+## 在本机复现
 
 **[独奏谱](examples/solo.pdf)　·　[四手联弹谱](examples/duet.pdf)　·　[四轨 MIDI](examples/duet.mid)　·　[1080p 演示视频](examples/tide.mp4)**
 
